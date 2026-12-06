@@ -140,10 +140,31 @@ export default function BusinessEditor() {
     setSaving(true);
     clear();
     try {
+      // If Delivery was not edited here, keep the live charge/minimum values so a
+      // save from Shop settings → Delivery charges is not overwritten by a stale form.
+      let delivery = {
+        minOrder: form.minOrder,
+        fee: form.fee,
+        freeAbove: form.freeAbove,
+        radiusKm: form.radiusKm,
+        slots: lines(form.slots),
+        areas: lines(form.areas),
+      };
+      if (!isChanged("delivery")) {
+        const live = (await adminApi("/api/admin/business")).business as Business;
+        delivery = {
+          minOrder: String(live.delivery.minOrder),
+          fee: String(live.delivery.fee),
+          freeAbove: live.delivery.freeAbove > 0 ? String(live.delivery.freeAbove) : "",
+          radiusKm: live.delivery.radiusKm > 0 ? String(live.delivery.radiusKm) : "",
+          slots: live.delivery.slots,
+          areas: live.delivery.areas,
+        };
+      }
       const body = {
         contact: { phone: form.phone, whatsapp: form.whatsapp, email: form.email },
         address: { street: form.street, city: form.city, state: form.state, pincode: form.pincode },
-        delivery: { minOrder: form.minOrder, fee: form.fee, freeAbove: form.freeAbove, radiusKm: form.radiusKm, slots: lines(form.slots), areas: lines(form.areas) },
+        delivery,
         location: { lat: form.lat, lng: form.lng },
         tax: { enabled: form.gstOn, inclusive: form.gstInclusive, categoryRates: form.rates },
         highlights: lines(form.highlights),
@@ -221,11 +242,11 @@ export default function BusinessEditor() {
           </Field>
         </Card>
 
-        <Card id="delivery" title="Delivery" changed={isChanged("delivery")} hint="Applied straight away in the cart, at checkout and on the server.">
+        <Card id="delivery" title="Delivery" changed={isChanged("delivery")} hint="Charge and minimum order can also be changed quickly in Shop settings → Delivery charges.">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Delivery charge (₹)" hint="The same for every order.">{input("fee", { inputMode: "numeric" })}</Field>
+            <Field label="Delivery charge (₹)" hint="Charged on every order below the free-delivery amount.">{input("fee", { inputMode: "numeric" })}</Field>
             <Field label="Delivery radius (km)" hint="Empty means no limit.">{input("radiusKm", { inputMode: "decimal", placeholder: "6" })}</Field>
-            <Field label="Minimum order (₹)">{input("minOrder", { inputMode: "numeric" })}</Field>
+            <Field label="Minimum order for delivery (₹)" hint="Cart must reach this before checkout.">{input("minOrder", { inputMode: "numeric" })}</Field>
           </div>
           <Field label="Free delivery from (₹)" optional hint="Leave empty if delivery is never free.">{input("freeAbove", { inputMode: "numeric", placeholder: "Never free" })}</Field>
           <p className="rounded-lg bg-cream px-3 py-2 text-base">
