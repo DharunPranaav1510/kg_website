@@ -6,6 +6,7 @@ import { formatPhone } from "@/lib/phone";
 import { adminApi } from "../../api";
 import { SHOP_CHANGED_EVENT, dayDate, useUi } from "../../ui";
 import CustomerView from "./CustomerView";
+import DeliveryCharges from "./DeliveryCharges";
 import HoursEditor from "./HoursEditor";
 import { useForceOpen } from "../../shopActions";
 
@@ -22,10 +23,11 @@ interface Blocked {
   created_at: string;
 }
 
-type Tab = "orders" | "hours" | "blocked";
+type Tab = "orders" | "hours" | "delivery" | "blocked";
 const TABS: { id: Tab; label: string }[] = [
   { id: "orders", label: "Orders on or off" },
   { id: "hours", label: "Opening hours" },
+  { id: "delivery", label: "Delivery charges" },
   { id: "blocked", label: "Blocked numbers" },
 ];
 
@@ -196,6 +198,8 @@ export default function SettingsPanel() {
       )}
 
       {tab === "hours" && <HoursEditor manual={saved} />}
+
+      {tab === "delivery" && <DeliveryCharges />}
 
       {tab === "blocked" && (
         <section className="rounded-2xl border border-warm-gray bg-white p-4">

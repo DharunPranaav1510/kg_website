@@ -221,11 +221,11 @@ export default function BusinessEditor() {
           </Field>
         </Card>
 
-        <Card id="delivery" title="Delivery" changed={isChanged("delivery")} hint="Applied straight away in the cart, at checkout and on the server.">
+        <Card id="delivery" title="Delivery" changed={isChanged("delivery")} hint="Charge and minimum order can also be changed quickly in Shop settings → Delivery charges.">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Delivery charge (₹)" hint="The same for every order.">{input("fee", { inputMode: "numeric" })}</Field>
+            <Field label="Delivery charge (₹)" hint="Charged on every order below the free-delivery amount.">{input("fee", { inputMode: "numeric" })}</Field>
             <Field label="Delivery radius (km)" hint="Empty means no limit.">{input("radiusKm", { inputMode: "decimal", placeholder: "6" })}</Field>
-            <Field label="Minimum order (₹)">{input("minOrder", { inputMode: "numeric" })}</Field>
+            <Field label="Minimum order for delivery (₹)" hint="Cart must reach this before checkout.">{input("minOrder", { inputMode: "numeric" })}</Field>
           </div>
           <Field label="Free delivery from (₹)" optional hint="Leave empty if delivery is never free.">{input("freeAbove", { inputMode: "numeric", placeholder: "Never free" })}</Field>
           <p className="rounded-lg bg-cream px-3 py-2 text-base">

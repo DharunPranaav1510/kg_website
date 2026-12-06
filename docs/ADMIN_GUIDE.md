@@ -76,6 +76,17 @@ Good to know:
 - Customers can still **browse** while the shop is closed or paused. They just cannot order. They see a closed view with when you open next.
 - The same buttons are also on **Today** and in **Shop settings**.
 
+### Delivery charge and minimum order
+In **Shop → Shop settings → Delivery charges** you can change:
+
+| Field | What it does |
+|---|---|
+| **Delivery charge (₹)** | Flat fee on orders below the free-delivery amount (default ₹50). |
+| **Minimum order for delivery (₹)** | Customers cannot send an order until the cart reaches this (default ₹200). |
+| **Free delivery from (₹)** | Optional. Leave empty if delivery is never free (default free from ₹500). |
+
+Saving publishes to the live shop straight away. Radius and time slots stay under **Website content → Business details → Delivery**.
+
 ---
 
 ## 5. Live orders
@@ -213,7 +224,7 @@ Cancelled orders are not counted as sales. Totals include delivery charges.
 Cards for each topic. The list on the left (a dropdown on phones) jumps to a card, and a dot shows which cards have unsaved changes.
 - **Shop and contact:** phone, WhatsApp, email.
 - **Address and location:** address, shop latitude and longitude (the centre of your delivery circle), areas you deliver to. *Check on map* confirms the pin is right.
-- **Delivery:** delivery charge (default ₹50), delivery radius (default 6 km), minimum order, free-delivery amount, and the delivery time slots. "Deliver now" is always offered first.
+- **Delivery:** delivery charge, radius, minimum order, free-delivery amount, and time slots. Day-to-day charge and minimum order are also on **Shop settings → Delivery charges**. "Deliver now" is always offered first.
 - **GST:** on or off, whether prices include GST or GST is added on top, and the rate per category (frozen products default to 5%).
 - **Legal and bill:** legal name, GSTIN, FSSAI number, bill address and phone, bill number prefix, bill footer message.
 - **Grievance officer, Highlights, Notice bar** (a one-line message above every page, for festival timings).
@@ -306,6 +317,7 @@ For anything else, ask the owner or the person who set up the website.
 | Print a bill | Open the order → Print bill |
 | Change opening hours or add a holiday | Shop settings → Opening hours |
 | See today's sales | Today or Sales |
-| Edit policies, phone number, delivery charge | Website content |
+| Edit delivery charge or minimum order | Shop settings → Delivery charges |
+| Edit policies, phone number, radius, slots | Website content |
 | Block a fake caller | Order → More → Block this phone number |
 | See who changed something | Activity log |
