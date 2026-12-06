@@ -40,15 +40,18 @@ export default function DeliveryCharges() {
     return <p className="py-8 text-center text-base text-secondary-text">{error || "Loading…"}</p>;
   }
 
-  const feeOk = form.fee !== "" && Number.isInteger(Number(form.fee));
-  const minOk = form.minOrder !== "" && Number.isInteger(Number(form.minOrder));
-  const freeOk = form.freeAbove.trim() === "" || Number.isInteger(Number(form.freeAbove));
-  const nextFree = form.freeAbove.trim() === "" ? 0 : Number(form.freeAbove);
+  const current = form;
+  const savedRules = saved;
+
+  const feeOk = current.fee !== "" && Number.isInteger(Number(current.fee));
+  const minOk = current.minOrder !== "" && Number.isInteger(Number(current.minOrder));
+  const freeOk = current.freeAbove.trim() === "" || Number.isInteger(Number(current.freeAbove));
+  const nextFree = current.freeAbove.trim() === "" ? 0 : Number(current.freeAbove);
   const dirty =
     feeOk &&
     minOk &&
     freeOk &&
-    (Number(form.fee) !== saved.fee || Number(form.minOrder) !== saved.minOrder || nextFree !== saved.freeAbove);
+    (Number(current.fee) !== savedRules.fee || Number(current.minOrder) !== savedRules.minOrder || nextFree !== savedRules.freeAbove);
   const canSave = feeOk && minOk && freeOk;
 
   async function save() {
@@ -63,9 +66,9 @@ export default function DeliveryCharges() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fee: form.fee,
-          minOrder: form.minOrder,
-          freeAbove: form.freeAbove.trim() === "" ? 0 : form.freeAbove,
+          fee: current.fee,
+          minOrder: current.minOrder,
+          freeAbove: current.freeAbove.trim() === "" ? 0 : current.freeAbove,
         }),
       })) as Rules;
       setSaved(d);
@@ -161,9 +164,9 @@ export default function DeliveryCharges() {
             type="button"
             onClick={() =>
               setForm({
-                fee: String(saved.fee),
-                minOrder: String(saved.minOrder),
-                freeAbove: saved.freeAbove > 0 ? String(saved.freeAbove) : "",
+                fee: String(savedRules.fee),
+                minOrder: String(savedRules.minOrder),
+                freeAbove: savedRules.freeAbove > 0 ? String(savedRules.freeAbove) : "",
               })
             }
             className="min-h-12 px-3 text-base text-secondary-text underline"
