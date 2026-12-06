@@ -44,24 +44,29 @@ export async function PUT(req: NextRequest) {
   if (freeAbove instanceof NextResponse) return freeAbove;
 
   const live = await getBusinessFresh();
-  const current = (await readBusinessOverrides()) ?? {};
-  const next = {
-    ...current,
+  const supabase = getSupabase();
+  if (!supabase) return NextResponse.json({ error: "Database is not configured." }, { status: 503 });
+
+  // Re-read overrides immediately before write so a concurrent Business details
+  // save is less likely to be clobbered by a stale merge of contact/legal/tax.
+  const fresh = (await readBusinessOverrides()) ?? {};
+  const merged = {
+    ...fresh,
     delivery: {
-      ...current.delivery,
+      ...fresh.delivery,
       fee,
       minOrder,
       freeAbove,
-      // Keep the rest of the live rules so a charges-only save does not wipe them.
-      radiusKm: current.delivery?.radiusKm ?? live.delivery.radiusKm,
-      slots: current.delivery?.slots ?? live.delivery.slots,
-      areas: current.delivery?.areas ?? live.delivery.areas,
+      // Keep radius/slots/areas so a charges-only save does not wipe them.
+      radiusKm: fresh.delivery?.radiusKm ?? live.delivery.radiusKm,
+      slots: fresh.delivery?.slots ?? live.delivery.slots,
+      areas: fresh.delivery?.areas ?? live.delivery.areas,
     },
   };
 
-  const { error } = await getSupabase()!.from("settings").upsert({
+  const { error } = await supabase.from("settings").upsert({
     key: "business",
-    value: next,
+    value: merged,
     updated_at: new Date().toISOString(),
   });
   if (error) return NextResponse.json({ error: "Failed to save", detail: dbDetail(error) }, { status: 500 });

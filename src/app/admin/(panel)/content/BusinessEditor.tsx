@@ -140,10 +140,31 @@ export default function BusinessEditor() {
     setSaving(true);
     clear();
     try {
+      // If Delivery was not edited here, keep the live charge/minimum values so a
+      // save from Shop settings → Delivery charges is not overwritten by a stale form.
+      let delivery = {
+        minOrder: form.minOrder,
+        fee: form.fee,
+        freeAbove: form.freeAbove,
+        radiusKm: form.radiusKm,
+        slots: lines(form.slots),
+        areas: lines(form.areas),
+      };
+      if (!isChanged("delivery")) {
+        const live = (await adminApi("/api/admin/business")).business as Business;
+        delivery = {
+          minOrder: String(live.delivery.minOrder),
+          fee: String(live.delivery.fee),
+          freeAbove: live.delivery.freeAbove > 0 ? String(live.delivery.freeAbove) : "",
+          radiusKm: live.delivery.radiusKm > 0 ? String(live.delivery.radiusKm) : "",
+          slots: live.delivery.slots,
+          areas: live.delivery.areas,
+        };
+      }
       const body = {
         contact: { phone: form.phone, whatsapp: form.whatsapp, email: form.email },
         address: { street: form.street, city: form.city, state: form.state, pincode: form.pincode },
-        delivery: { minOrder: form.minOrder, fee: form.fee, freeAbove: form.freeAbove, radiusKm: form.radiusKm, slots: lines(form.slots), areas: lines(form.areas) },
+        delivery,
         location: { lat: form.lat, lng: form.lng },
         tax: { enabled: form.gstOn, inclusive: form.gstInclusive, categoryRates: form.rates },
         highlights: lines(form.highlights),

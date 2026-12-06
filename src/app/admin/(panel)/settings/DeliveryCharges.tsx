@@ -40,13 +40,22 @@ export default function DeliveryCharges() {
     return <p className="py-8 text-center text-base text-secondary-text">{error || "Loading…"}</p>;
   }
 
+  const feeOk = form.fee !== "" && Number.isInteger(Number(form.fee));
+  const minOk = form.minOrder !== "" && Number.isInteger(Number(form.minOrder));
+  const freeOk = form.freeAbove.trim() === "" || Number.isInteger(Number(form.freeAbove));
   const nextFree = form.freeAbove.trim() === "" ? 0 : Number(form.freeAbove);
   const dirty =
-    Number(form.fee) !== saved.fee ||
-    Number(form.minOrder) !== saved.minOrder ||
-    nextFree !== saved.freeAbove;
+    feeOk &&
+    minOk &&
+    freeOk &&
+    (Number(form.fee) !== saved.fee || Number(form.minOrder) !== saved.minOrder || nextFree !== saved.freeAbove);
+  const canSave = feeOk && minOk && freeOk;
 
   async function save() {
+    if (!canSave) {
+      setError("Enter whole numbers for delivery charge and minimum order.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -68,7 +77,7 @@ export default function DeliveryCharges() {
       toast({ text: "Delivery charges saved. The shop website uses them straight away." });
     } catch (e) {
       setError((e as Error).message);
-      toast({ text: `Not saved. ${(e as Error).message}`, tone: "error", retry: save });
+      toast({ text: `Not saved. ${(e as Error).message}`, tone: "error" });
     }
     setBusy(false);
   }
@@ -144,7 +153,7 @@ export default function DeliveryCharges() {
       </p>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={save} disabled={busy || !dirty} className="btn-primary min-h-12 !px-8 !text-base disabled:opacity-50">
+        <button type="button" onClick={save} disabled={busy || !dirty || !canSave} className="btn-primary min-h-12 !px-8 !text-base disabled:opacity-50">
           {busy ? "Saving…" : "Save"}
         </button>
         {dirty && (
