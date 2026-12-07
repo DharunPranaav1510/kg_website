@@ -56,24 +56,27 @@ export async function POST(req: NextRequest) {
     if (message.length < 10) return fail("Message must be at least 10 characters", 400, "message");
 
     const supabase = getSupabase();
+    if (!supabase) {
+      console.error("[contact] Supabase is not configured; refusing to accept the enquiry.");
+      return fail("Messaging is temporarily unavailable. Please call the shop.", 503);
+    }
+
     const ipHash = clientIpHash(req);
-    if (supabase) {
-      const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
-      const { count } = await supabase
-        .from("enquiries")
-        .select("id", { count: "exact", head: true })
-        .eq("ip_hash", ipHash)
-        .gte("created_at", hourAgo);
-      if ((count ?? 0) >= LIMITS.enquiryPerHour) {
-        return fail("Too many messages from this device. Please call the shop instead.", 429);
-      }
-      const { error } = await supabase
-        .from("enquiries")
-        .insert({ name, email, phone, message, ip_hash: ipHash });
-      if (error) {
-        console.error("Supabase enquiry insert error:", error);
-        return fail("We couldn't send your message. Please try again or call us.", 500);
-      }
+    const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
+    const { count } = await supabase
+      .from("enquiries")
+      .select("id", { count: "exact", head: true })
+      .eq("ip_hash", ipHash)
+      .gte("created_at", hourAgo);
+    if ((count ?? 0) >= LIMITS.enquiryPerHour) {
+      return fail("Too many messages from this device. Please call the shop instead.", 429);
+    }
+    const { error } = await supabase
+      .from("enquiries")
+      .insert({ name, email, phone, message, ip_hash: ipHash });
+    if (error) {
+      console.error("Supabase enquiry insert error:", error);
+      return fail("We couldn't send your message. Please try again or call us.", 500);
     }
 
     try {
@@ -91,8 +94,8 @@ export async function POST(req: NextRequest) {
           </div>`,
       });
     } catch (err) {
+      // Email is best-effort; the enquiry is already saved.
       console.error("Contact email error:", err);
-      if (!supabase) throw err;
     }
 
     return NextResponse.json({ success: true });

@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     title: "KG Foods — Fresh. Hygienic. Trusted.",
     description: business.seo.description,
     path: "/",
-    ogImage: "/images/hero/hero-main.jpg",
+    ogImage: "/images/hero/hero-chicken.jpg",
   }),
 };
 
@@ -42,7 +42,15 @@ export default async function RootLayout({
         <LocalBusinessJsonLd />
       </head>
       <body className="font-body antialiased bg-background text-primary-text">
-        <Providers products={products} shop={shop} business={liveBusiness}>{children}</Providers>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[300] focus:rounded-full focus:bg-accent focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white"
+        >
+          Skip to content
+        </a>
+        <div id="main-content">
+          <Providers products={products} shop={shop} business={liveBusiness}>{children}</Providers>
+        </div>
         <BackToTop />
         <AutoView />
         <Analytics />

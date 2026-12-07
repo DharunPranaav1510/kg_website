@@ -16,6 +16,12 @@ const HALF_DAY = 60 * 60 * 12;
 
 const on = () => (process.env.MAINTENANCE_MODE ?? "").trim().toLowerCase() === "true";
 
+/** Secure cookies only when the request is actually HTTPS (Vercel sets x-forwarded-proto). */
+function cookieSecure(req: NextRequest) {
+  if (process.env.NODE_ENV !== "production") return false;
+  return req.nextUrl.protocol === "https:" || req.headers.get("x-forwarded-proto") === "https";
+}
+
 function sameKey(a: string, b: string) {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -49,7 +55,7 @@ function phoneRouting(req: NextRequest): NextResponse {
       res.cookies.set(VIEW_COOKIE, choice, {
         path: "/",
         sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
+        secure: cookieSecure(req),
         ...(searchParams.get("auto") ? {} : { maxAge: 60 * 60 * 24 * 30 }),
       });
     } else {
@@ -97,7 +103,7 @@ export function proxy(req: NextRequest) {
       } else if (sameKey(offered, key)) {
         res.cookies.set(COOKIE, key, {
           httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
+          secure: cookieSecure(req),
           sameSite: "strict",
           path: "/",
           maxAge: HALF_DAY,

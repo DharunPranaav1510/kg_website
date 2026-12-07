@@ -15,7 +15,7 @@ export const metadata = createPageMetadata({
   title: "KG Foods — Fresh. Hygienic. Trusted.",
   description: staticBusiness.seo.description,
   path: "/",
-  ogImage: "/images/hero/hero-main.jpg",
+  ogImage: "/images/hero/hero-chicken.jpg",
 });
 
 const h2 = "font-display text-xl text-primary-text";

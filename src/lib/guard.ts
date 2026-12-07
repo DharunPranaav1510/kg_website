@@ -8,8 +8,12 @@ export function clientIpHash(req: NextRequest): string {
     req.headers.get("x-real-ip") ??
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     "unknown";
-  const salt = process.env.IP_HASH_SALT ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "kg-foods";
-  return createHmac("sha256", salt).update(ip).digest("hex").slice(0, 32);
+  const salt = process.env.IP_HASH_SALT?.trim();
+  if (!salt && process.env.NODE_ENV === "production") {
+    console.error("[security] IP_HASH_SALT is not set. Set a long random value in production.");
+  }
+  const effective = salt || process.env.SUPABASE_SERVICE_ROLE_KEY || "kg-foods-dev-only";
+  return createHmac("sha256", effective).update(ip).digest("hex").slice(0, 32);
 }
 
 // Limits. The phone number is the main key. IP limits are deliberately loose

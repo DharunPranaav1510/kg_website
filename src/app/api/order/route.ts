@@ -176,67 +176,69 @@ export async function POST(req: NextRequest) {
 
     // Abuse limits (blocked numbers, rate limits, duplicate orders).
     const supabase = getSupabase();
-    if (supabase) {
-      const stats = await gatherOrderStats(supabase, {
-        phone,
-        ipHash,
-        fingerprint: orderFingerprint(items),
-      });
-      const verdict = evaluateOrderLimits(stats);
-      if (!verdict.ok) return fail(verdict.error, verdict.status);
+    // Production must persist orders. Never report success when the database is missing.
+    if (!supabase) {
+      console.error("[order] Supabase is not configured; refusing to accept the order.");
+      return fail("Orders are temporarily unavailable. Please call the shop.", 503);
     }
+
+    const stats = await gatherOrderStats(supabase, {
+      phone,
+      ipHash,
+      fingerprint: orderFingerprint(items),
+    });
+    const verdict = evaluateOrderLimits(stats);
+    if (!verdict.ok) return fail(verdict.error, verdict.status);
 
     let orderId: string | null = null;
     let orderNumber: number | null = null;
     const addressLine = formatAddress(address);
-    if (supabase) {
-      const { data, error } = await supabase
-        .from("orders")
-        .insert({
-          customer_name: name,
-          phone,
-          email,
-          address: addressLine,
-          area: address.area,
-          landmark: address.landmark ?? null,
-          pincode: address.pincode,
-          lat: address.lat ?? null,
-          lng: address.lng ?? null,
-          note: note || null,
-          items,
-          total,
-          delivery_fee: deliveryFee,
-          subtotal,
-          gst_total: priced.gstTotal,
-          // Order-level flag: true when every line that carries GST has it inside its price.
-          gst_inclusive: priced.gstTotal > 0 ? priced.gstExtra === 0 && priced.lines.filter((l) => l.gstAmount > 0).every((l) => l.gstInclusive) : business.tax.inclusive,
-          distance_km: distance,
-          slot,
-          ip_hash: ipHash,
-          consent_at: new Date().toISOString(),
-          policy_versions: await getPolicyVersions(),
-        })
-        .select("id, order_number")
-        .single();
-      if (error) {
-        console.error("Supabase order insert error:", error);
-        return fail("We couldn't save your order. Please try again or call the shop.", 500);
-      }
-      orderId = data.id;
-      orderNumber = data.order_number;
-
-      // Requests sent at the same instant can all pass the check above, so look again now that this order
-      // is saved. If it is over a limit, take it back out. Earlier orders always win.
-      const recheck = await verifyAfterInsert(supabase, {
-        orderId: data.id,
+    const { data, error } = await supabase
+      .from("orders")
+      .insert({
+        customer_name: name,
         phone,
-        ipHash,
-        fingerprint: orderFingerprint(items),
-      });
-      if (!recheck.ok) {
-        await supabase.from("orders").delete().eq("id", data.id);
-        return fail(recheck.error, recheck.status);
-      }
+        email,
+        address: addressLine,
+        area: address.area,
+        landmark: address.landmark ?? null,
+        pincode: address.pincode,
+        lat: address.lat ?? null,
+        lng: address.lng ?? null,
+        note: note || null,
+        items,
+        total,
+        delivery_fee: deliveryFee,
+        subtotal,
+        gst_total: priced.gstTotal,
+        // Order-level flag: true when every line that carries GST has it inside its price.
+        gst_inclusive: priced.gstTotal > 0 ? priced.gstExtra === 0 && priced.lines.filter((l) => l.gstAmount > 0).every((l) => l.gstInclusive) : business.tax.inclusive,
+        distance_km: distance,
+        slot,
+        ip_hash: ipHash,
+        consent_at: new Date().toISOString(),
+        policy_versions: await getPolicyVersions(),
+      })
+      .select("id, order_number")
+      .single();
+    if (error) {
+      console.error("Supabase order insert error:", error);
+      return fail("We couldn't save your order. Please try again or call the shop.", 500);
+    }
+    orderId = data.id;
+    orderNumber = data.order_number;
+
+    // Requests sent at the same instant can all pass the check above, so look again now that this order
+    // is saved. If it is over a limit, take it back out. Earlier orders always win.
+    const recheck = await verifyAfterInsert(supabase, {
+      orderId: data.id,
+      phone,
+      ipHash,
+      fingerprint: orderFingerprint(items),
+    });
+    if (!recheck.ok) {
+      await supabase.from("orders").delete().eq("id", data.id);
+      return fail(recheck.error, recheck.status);
     }
 
     const itemRows = items
@@ -285,7 +287,6 @@ export async function POST(req: NextRequest) {
     } catch (err) {
       // Email is best-effort; the order is already saved.
       console.error("Order email error:", err);
-      if (!orderId) throw err;
     }
 
     return NextResponse.json({ success: true, id: orderId, orderNumber, total, deliveryFee });

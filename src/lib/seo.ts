@@ -3,7 +3,8 @@ import { business } from "@/data/business";
 import { DEFAULT_HOURS, type OpeningHours } from "@/lib/hours";
 import { DAY_NAMES } from "@/lib/pricing";
 
-const defaultOgImage = "/images/hero/hero-main.jpg";
+// Use an image that ships in public/; hero-main.jpg was referenced but never committed.
+const defaultOgImage = "/images/hero/hero-chicken.jpg";
 
 interface PageSeoOptions {
   title: string;

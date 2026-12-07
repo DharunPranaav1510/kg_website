@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/api/", "/admin"],
+        disallow: ["/api/", "/admin", "/order/", "/maintenance", "/m/"],
       },
     ],
     sitemap: "https://www.kgfoods.co.in/sitemap.xml",

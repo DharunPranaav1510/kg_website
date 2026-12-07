@@ -8,6 +8,8 @@ export const metadata = createPageMetadata({
   title: "Blog",
   description: "Recipes, cooking tips, and freshness guides from the KG Foods kitchen.",
   path: "/blog",
+  // Placeholder posts only — keep out of search until real articles ship.
+  noIndex: true,
 });
 
 const posts = [
