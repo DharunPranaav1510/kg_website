@@ -22,17 +22,17 @@ The admin is at **your website address + /admin** (for example `kgfoods.co.in/ad
 
 ## 2. Finding your way around
 
-**On a phone:** the bar at the bottom has **Today, Orders, Products, Prices** and **More**. *More* opens every other screen. The red number on *Orders* is how many new orders are waiting.
+**The same five sections everywhere** (bottom bar on a phone, left menu on a computer): **Orders, Products, Reports, Shop, Account**. Open a section and its screens are tabs along the top of the page. The red number on *Orders* is how many new orders are waiting.
 
-**On a computer:** the menu is on the left, in five groups. The arrows at its top shrink it to icons.
-
-| Group | Screens |
+| Section | Tabs |
 |---|---|
 | Orders | Today, Live orders, Order history |
-| Catalogue | Products, Update prices, Offers |
-| Insights | Sales, Feedback |
+| Products | Products, Change many prices, Offers |
+| Reports | Sales, Feedback |
 | Shop | Shop settings, Website content |
 | Account | Security, Activity log, Admins (owner only) |
+
+**Quick price change:** in *Products*, tap a price, type the new one and press Enter. It saves at once and *Undo* is offered.
 
 ### The status pill
 At the top of every screen, a pill says what customers can do **right now**:
