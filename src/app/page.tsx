@@ -2,7 +2,6 @@ import Navbar from "@/components/Navbar";
 import DeliveryStrip from "@/components/DeliveryStrip";
 import Hero from "@/components/Hero";
 import ShopHero from "@/components/ClosedHero";
-import TrustBar from "@/components/TrustBar";
 import FeaturedProducts from "@/components/FeaturedProducts";
 import WhyKGFoods from "@/components/WhyKGFoods";
 import ProcessSection from "@/components/ProcessSection";
@@ -24,7 +23,6 @@ export default async function HomePage() {
           <Hero />
         </ShopHero>
         <HighlightsStrip />
-        <TrustBar />
         <FeaturedProducts />
         <WhyKGFoods />
         <ProcessSection />

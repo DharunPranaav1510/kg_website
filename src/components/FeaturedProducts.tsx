@@ -9,9 +9,9 @@ export default function FeaturedProducts() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 sm:mb-14">
           <div>
-            <span className="section-label block mb-3">Hand-Picked For You</span>
+            
             <h2 className="section-title">
-              Featured <br className="hidden sm:block" />
+              Featured 
               Products
             </h2>
           </div>

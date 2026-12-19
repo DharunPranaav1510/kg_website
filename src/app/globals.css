@@ -40,7 +40,7 @@ body {
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-accent text-white font-medium text-sm tracking-wide rounded-full transition-all duration-200 hover:bg-accent-light hover:shadow-hover active:scale-95;
+    @apply inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-accent text-white font-medium text-sm tracking-wide rounded-full transition-all duration-200 hover:bg-accent-light active:scale-95;
   }
 
   .btn-secondary {
@@ -52,11 +52,11 @@ body {
   }
 
   .section-label {
-    @apply text-xs font-semibold tracking-[0.2em] uppercase text-accent;
+    @apply text-sm font-medium text-accent;
   }
 
   .section-title {
-    @apply font-display text-3xl md:text-4xl lg:text-5xl text-primary-text;
+    @apply font-display text-3xl md:text-4xl text-primary-text;
   }
 
   .section-subtitle {
@@ -64,7 +64,7 @@ body {
   }
 
   .card-base {
-    @apply bg-white rounded-2xl shadow-card overflow-hidden transition-all duration-300 hover:shadow-hover hover:-translate-y-1;
+    @apply bg-white rounded-2xl border border-warm-gray overflow-hidden transition-shadow duration-200 hover:shadow-soft;
   }
 
   .image-placeholder {
