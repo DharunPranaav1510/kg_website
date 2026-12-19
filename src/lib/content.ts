@@ -1,6 +1,7 @@
 import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { getSupabase } from "@/lib/supabase";
 import { mergeBusiness, type Business, type BusinessOverrides } from "@/lib/content-schema";
+import { mergeSiteText, type SiteText } from "@/lib/site-text";
 import { testimonials as defaultTestimonials, type Testimonial } from "@/data/testimonials";
 import { defaultFaqs, type Faq } from "@/data/faqs";
 import { BUILT_IN_POLICY_DATE, DEFAULT_POLICIES, POLICY_SLUGS, type PolicyDoc, type PolicySlug } from "@/data/policy-defaults";
@@ -122,3 +123,17 @@ export function formatPolicyDate(updatedAt: string | null): string {
   if (!updatedAt) return BUILT_IN_POLICY_DATE;
   return new Date(updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 }
+
+// ---------------------------------------------------------------- home page wording (Admin -> CMS)
+async function readSiteText(): Promise<SiteText> {
+  const supabase = getSupabase();
+  if (!supabase) return mergeSiteText(null);
+  const { data, error } = await supabase.from("settings").select("value").eq("key", "site_text").maybeSingle();
+  if (error) {
+    console.error("Supabase site text fetch error:", error);
+    return mergeSiteText(null);
+  }
+  return mergeSiteText(data?.value);
+}
+export const getSiteText = unstable_cache(readSiteText, ["site-text"], cacheOpts);
+export const getSiteTextFresh = readSiteText;

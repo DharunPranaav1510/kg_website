@@ -321,3 +321,14 @@ For anything else, ask the owner or the person who set up the website.
 | Edit policies, phone number, radius, slots | Website content |
 | Block a fake caller | Order → More → Block this phone number |
 | See who changed something | Activity log |
+
+---
+
+## CMS: edit the website and watch it change
+
+Open **CMS** in the menu. The left side lists the parts of the website you can change; the right side shows the real website.
+
+- **Home page banner, Why choose us, Our process, Closing call to action:** type in the boxes and the page on the right changes as you type. Nothing is public until you press **Publish**. **Undo changes** drops what you typed.
+- **Reviews, FAQ, Contact/delivery/notice bar, Policies:** these save with their own Save button and go live straight away; the page on the right then refreshes by itself.
+- The switch at the top of the preview shows the page at computer or phone width. While the shop is closed the home banner shows the closed view, so open the shop to see banner changes.
+- **Products, prices & photos** link to the product screens.

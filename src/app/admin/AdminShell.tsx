@@ -12,6 +12,7 @@ import {
   ChevronsRight,
   Clock,
   History,
+  LayoutTemplate,
   Home,
   IndianRupee,
   MessageSquareHeart,
@@ -44,7 +45,7 @@ interface NavItem {
   ownerOnly?: boolean;
 }
 
-// Five sections, one tab each. Everything inside a section is a tab at the top of the page
+// Six sections, one tab each. Everything inside a section is a tab at the top of the page
 // (see SectionTabs), so the menu stays short and nothing is removed.
 export interface SectionDef {
   id: string;
@@ -101,6 +102,14 @@ export const SECTIONS: SectionDef[] = [
       { href: "/admin/settings", label: "Shop settings", icon: Settings },
       { href: "/admin/content", label: "Website content", icon: FileText },
     ],
+  },
+  {
+    id: "cms",
+    label: "CMS",
+    hint: "Edit the website and watch it change",
+    icon: LayoutTemplate,
+    home: "/admin/cms",
+    items: [{ href: "/admin/cms", label: "CMS", icon: LayoutTemplate }],
   },
   {
     id: "account",
@@ -296,8 +305,8 @@ function Shell({ email, children }: { email: string; children: React.ReactNode }
         <div className="px-4 py-5 sm:px-6 lg:px-8 lg:py-8">{children}</div>
       </div>
 
-      {/* Phone bottom bar: the same five sections as the sidebar */}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-warm-gray bg-white lg:hidden">
+      {/* Phone bottom bar: the same sections as the sidebar */}
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-6 border-t border-warm-gray bg-white lg:hidden">
         {SECTIONS.map(({ id, label, icon: Icon, home }) => {
           const active = section.id === id;
           const count = sectionCount(id);

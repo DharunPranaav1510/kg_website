@@ -24,7 +24,7 @@ export default function AnnouncementBar({ className = "" }: { className?: string
   const body = (
     <span className="flex min-w-0 items-center gap-2">
       <Megaphone size={14} className="flex-shrink-0 text-amber-300" />
-      <span className="min-w-0 truncate sm:whitespace-normal">{text}</span>
+      <span data-cms="announcement.text" className="min-w-0 truncate sm:whitespace-normal">{text}</span>
     </span>
   );
   return (

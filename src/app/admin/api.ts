@@ -7,6 +7,8 @@ export async function adminApi(url: string, init?: RequestInit) {
     throw new Error("Session expired");
   }
   const data = await res.json().catch(() => ({}));
+  // Tells the CMS preview to refresh once anything has been saved.
+  if (res.ok && init?.method && init.method !== "GET") window.dispatchEvent(new Event("kg-admin-saved"));
   if (!res.ok) throw new Error([data.error ?? "Something went wrong", data.detail].filter(Boolean).join(" — "));
   return data;
 }

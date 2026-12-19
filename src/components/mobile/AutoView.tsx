@@ -10,6 +10,7 @@ import { useEffect } from "react";
 export default function AutoView() {
   useEffect(() => {
     try {
+      if (window.self !== window.top) return; // inside the admin CMS preview
       if (document.cookie.includes("kg_view=") || sessionStorage.getItem("kg-auto-view")) return;
       const onApp = !!document.querySelector(".kg-mobile");
       const path = window.location.pathname;

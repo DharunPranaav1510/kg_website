@@ -8,6 +8,7 @@ import { getBusiness } from "@/lib/content";
 import { getShopStatus } from "@/lib/settings";
 import Providers from "@/components/Providers";
 import AutoView from "@/components/mobile/AutoView";
+import CmsPreviewBridge from "@/components/CmsPreviewBridge";
 import BackToTop from "@/components/BackToTop";
 import LocalBusinessJsonLd from "@/components/LocalBusinessJsonLd";
 import "./globals.css";
@@ -45,6 +46,7 @@ export default async function RootLayout({
         <Providers products={products} shop={shop} business={liveBusiness}>{children}</Providers>
         <BackToTop />
         <AutoView />
+        <CmsPreviewBridge />
         <Analytics />
       </body>
     </html>
