@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getAdmin, hasRefreshCookie } from "@/lib/admin-auth";
-import AdminShell from "../AdminShell";
+import AdminShell, { SectionTabs } from "../AdminShell";
 import SecurityPanel from "./security/SecurityPanel";
 
 export const dynamic = "force-dynamic";
@@ -13,5 +13,5 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     redirect((await hasRefreshCookie()) ? "/api/admin/refresh" : "/admin/login");
   }
   // Two-step login is compulsory and not set up yet: nothing else is reachable.
-  return <AdminShell email={admin.email}>{admin.mfaSetupRequired ? <SecurityPanel forced /> : children}</AdminShell>;
+  return <AdminShell email={admin.email}>{admin.mfaSetupRequired ? <SecurityPanel forced /> : <><SectionTabs email={admin.email} />{children}</>}</AdminShell>;
 }

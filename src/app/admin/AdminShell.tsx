@@ -17,7 +17,6 @@ import {
   MessageSquareHeart,
   Tag,
   LogOut,
-  Menu,
   FileText,
   Package,
   PauseCircle,
@@ -26,7 +25,6 @@ import {
   Users,
   ScrollText,
   WifiOff,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { shopNow, type OpeningHours } from "@/lib/hours";
@@ -46,10 +44,24 @@ interface NavItem {
   ownerOnly?: boolean;
 }
 
-// Five labelled groups. They are headings, not folding menus: nothing hides behind a tap.
-const GROUPS: { name: string; items: NavItem[] }[] = [
+// Five sections, one tab each. Everything inside a section is a tab at the top of the page
+// (see SectionTabs), so the menu stays short and nothing is removed.
+export interface SectionDef {
+  id: string;
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+  home: string;
+  items: NavItem[];
+}
+
+export const SECTIONS: SectionDef[] = [
   {
-    name: "Orders",
+    id: "orders",
+    label: "Orders",
+    hint: "Today, live orders, history",
+    icon: ClipboardList,
+    home: "/admin",
     items: [
       { href: "/admin", label: "Today", icon: Home },
       { href: "/admin/orders", label: "Live orders", icon: ClipboardList, badge: true },
@@ -57,29 +69,45 @@ const GROUPS: { name: string; items: NavItem[] }[] = [
     ],
   },
   {
-    name: "Catalogue",
+    id: "products",
+    label: "Products",
+    hint: "Prices, stock, offers",
+    icon: Package,
+    home: "/admin/products",
     items: [
       { href: "/admin/products", label: "Products", icon: Package },
-      { href: "/admin/prices", label: "Update prices", icon: IndianRupee },
+      { href: "/admin/prices", label: "Change many prices", icon: IndianRupee },
       { href: "/admin/offers", label: "Offers", icon: Tag },
     ],
   },
   {
-    name: "Insights",
+    id: "reports",
+    label: "Reports",
+    hint: "Sales and feedback",
+    icon: BarChart3,
+    home: "/admin/sales",
     items: [
       { href: "/admin/sales", label: "Sales", icon: BarChart3 },
       { href: "/admin/feedback", label: "Feedback", icon: MessageSquareHeart },
     ],
   },
   {
-    name: "Shop",
+    id: "shop",
+    label: "Shop",
+    hint: "Hours, delivery, website text",
+    icon: Settings,
+    home: "/admin/settings",
     items: [
       { href: "/admin/settings", label: "Shop settings", icon: Settings },
       { href: "/admin/content", label: "Website content", icon: FileText },
     ],
   },
   {
-    name: "Account",
+    id: "account",
+    label: "Account",
+    hint: "Security, activity, admins",
+    icon: ShieldCheck,
+    home: "/admin/security",
     items: [
       { href: "/admin/security", label: "Security", icon: ShieldCheck },
       { href: "/admin/activity", label: "Activity log", icon: ScrollText },
@@ -88,13 +116,8 @@ const GROUPS: { name: string; items: NavItem[] }[] = [
   },
 ];
 
-// The four daily screens in the phone's bottom bar, plus More.
-const TABS: { href: string; label: string; icon: LucideIcon; badge?: boolean }[] = [
-  { href: "/admin", label: "Today", icon: Home },
-  { href: "/admin/orders", label: "Orders", icon: ClipboardList, badge: true },
-  { href: "/admin/products", label: "Products", icon: Package },
-  { href: "/admin/prices", label: "Prices", icon: IndianRupee },
-];
+const itemActive = (pathname: string, href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
+export const sectionOf = (pathname: string) => SECTIONS.find((s) => s.items.some((i) => itemActive(pathname, i.href))) ?? SECTIONS[0];
 
 const PRESETS = [
   "Back in 30 minutes.",
@@ -125,7 +148,6 @@ function Shell({ email, children }: { email: string; children: React.ReactNode }
   const { toast } = useUi();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [failures, setFailures] = useState(0);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [pillOpen, setPillOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const lastNew = useRef<number | null>(null);
@@ -166,7 +188,6 @@ function Shell({ email, children }: { email: string; children: React.ReactNode }
   usePoll(refresh, 30000);
 
   useEffect(() => {
-    setMoreOpen(false);
     setPillOpen(false);
   }, [pathname]);
 
@@ -185,47 +206,44 @@ function Shell({ email, children }: { email: string; children: React.ReactNode }
     window.location.href = "/admin/login";
   }
 
-  const isActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
-  const visibleGroups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !i.ownerOnly || isOwner(email)) }));
-  const current = visibleGroups.flatMap((g) => g.items).find((i) => isActive(i.href));
+  const sections = SECTIONS.map((sec) => ({ ...sec, items: sec.items.filter((i) => !i.ownerOnly || isOwner(email)) }));
+  const section = sectionOf(pathname);
   const newOrders = summary?.newOrders ?? 0;
   const adminRequests = summary?.adminRequests ?? 0;
   const live = summary ? shopNow(summary.hours, summary.shop) : null;
+  const sectionCount = (id: string) => (id === "orders" ? newOrders : id === "account" ? adminRequests : 0);
 
   const navList = (compact: boolean) => (
-    <div className="flex flex-col gap-4">
-      {visibleGroups.map((g) => (
-        <div key={g.name}>
-          {!compact && <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-secondary-text">{g.name}</p>}
-          {compact && <div className="mx-3 mb-1 border-t border-warm-gray" aria-hidden="true" />}
-          <ul className="flex flex-col gap-1">
-            {g.items.map(({ href, label, icon: Icon, badge, requests }) => {
-              const count = badge ? newOrders : requests ? adminRequests : 0;
-              const active = isActive(href);
-              return (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    title={compact ? label : undefined}
-                    aria-current={active ? "page" : undefined}
-                    className={`relative flex min-h-12 items-center gap-3 rounded-lg px-3 text-base font-medium transition-colors ${compact ? "justify-center" : ""} ${
-                      active ? "bg-accent/10 text-accent" : "text-primary-text hover:bg-warm-gray/60"
-                    }`}
-                  >
-                    {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-accent" aria-hidden="true" />}
-                    <Icon size={20} className="flex-shrink-0" />
-                    {!compact && <span className="flex-1">{label}</span>}
-                    {count > 0 && (
-                      <span className={`rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white ${compact ? "absolute right-1 top-1" : ""}`}>{count}</span>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </div>
+    <ul className="flex flex-col gap-1">
+      {sections.map(({ id, label, hint, icon: Icon, home }) => {
+        const active = section.id === id;
+        const count = sectionCount(id);
+        return (
+          <li key={id}>
+            <Link
+              href={home}
+              title={compact ? label : undefined}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex min-h-14 items-center gap-3 rounded-lg px-3 transition-colors ${compact ? "justify-center" : ""} ${
+                active ? "bg-accent/10 text-accent" : "text-primary-text hover:bg-warm-gray/60"
+              }`}
+            >
+              {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-accent" aria-hidden="true" />}
+              <Icon size={22} className="flex-shrink-0" />
+              {!compact && (
+                <span className="flex-1 leading-tight">
+                  <span className="block text-base font-semibold">{label}</span>
+                  <span className="block text-sm font-normal text-secondary-text">{hint}</span>
+                </span>
+              )}
+              {count > 0 && (
+                <span className={`rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white ${compact ? "absolute right-1 top-1" : ""}`}>{count}</span>
+              )}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 
   const account = (compact: boolean) => (
@@ -265,7 +283,7 @@ function Shell({ email, children }: { email: string; children: React.ReactNode }
       <div className="min-w-0 pb-24 lg:pb-0">
         {/* Phone top bar */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-warm-gray bg-background/95 px-4 backdrop-blur lg:hidden">
-          <h1 className="truncate font-display text-xl">{current?.label ?? "KG Foods Admin"}</h1>
+          <p className="truncate font-display text-xl">{section.label}</p>
           <StatusPill live={live} open={pillOpen} setOpen={setPillOpen} summary={summary} onChanged={refresh} small />
         </header>
 
@@ -278,43 +296,58 @@ function Shell({ email, children }: { email: string; children: React.ReactNode }
         <div className="px-4 py-5 sm:px-6 lg:px-8 lg:py-8">{children}</div>
       </div>
 
-      {/* Phone bottom bar */}
+      {/* Phone bottom bar: the same five sections as the sidebar */}
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-warm-gray bg-white lg:hidden">
-        {TABS.map(({ href, label, icon: Icon, badge }) => {
-          const active = isActive(href);
+        {SECTIONS.map(({ id, label, icon: Icon, home }) => {
+          const active = section.id === id;
+          const count = sectionCount(id);
           return (
-            <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`relative flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${active ? "text-accent" : "text-secondary-text"}`}>
+            <Link key={id} href={home} aria-current={active ? "page" : undefined} className={`relative flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${active ? "text-accent" : "text-secondary-text"}`}>
               <span className="relative">
                 <Icon size={22} />
-                {badge && newOrders > 0 && (
-                  <span className="absolute -right-3 -top-2 min-w-[1.25rem] rounded-full bg-red-600 px-1 text-center text-[11px] font-bold leading-5 text-white">{newOrders}</span>
+                {count > 0 && (
+                  <span className="absolute -right-3 -top-2 min-w-[1.25rem] rounded-full bg-red-600 px-1 text-center text-[11px] font-bold leading-5 text-white">{count}</span>
                 )}
               </span>
               {label}
             </Link>
           );
         })}
-        <button onClick={() => setMoreOpen(true)} className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${moreOpen ? "text-accent" : "text-secondary-text"}`}>
-          <Menu size={22} />
-          More
-        </button>
       </nav>
-
-      {moreOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-white lg:hidden" role="dialog" aria-modal="true" aria-label="All screens">
-          <div className="flex h-14 items-center justify-between border-b border-warm-gray px-4">
-            <h2 className="font-display text-xl">All screens</h2>
-            <button onClick={() => setMoreOpen(false)} aria-label="Close menu" className="-mr-2 flex h-12 w-12 items-center justify-center rounded-full hover:bg-warm-gray">
-              <X size={22} />
-            </button>
-          </div>
-          <div className="space-y-4 p-4 pb-10">
-            {navList(false)}
-            {account(false)}
-          </div>
-        </div>
-      )}
     </div>
+  );
+}
+
+/** Tabs for the screens inside the current section, shown at the top of every page. */
+export function SectionTabs({ email }: { email: string }) {
+  const pathname = usePathname();
+  const [orders, setOrders] = useState(0);
+  const section = sectionOf(pathname);
+  useEffect(() => {
+    if (section.id !== "orders") return;
+    adminApi("/api/admin/summary").then((s: Summary) => setOrders(s.newOrders)).catch(() => {});
+  }, [section.id, pathname]);
+  const items = section.items.filter((i) => !i.ownerOnly || isOwner(email));
+  if (items.length < 2) return null;
+  return (
+    <nav aria-label={`${section.label} screens`} className="mb-5 flex gap-2 overflow-x-auto border-b border-warm-gray pb-3">
+      {items.map(({ href, label, badge }) => {
+        const active = itemActive(pathname, href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={`flex min-h-12 items-center gap-2 whitespace-nowrap rounded-full border px-5 text-base font-medium ${
+              active ? "border-accent bg-accent text-white" : "border-warm-gray bg-white text-secondary-text hover:text-primary-text"
+            }`}
+          >
+            {label}
+            {badge && orders > 0 && <span className="rounded-full bg-red-600 px-2 text-xs font-bold leading-5 text-white">{orders}</span>}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
