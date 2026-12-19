@@ -22,17 +22,17 @@ The admin is at **your website address + /admin** (for example `kgfoods.co.in/ad
 
 ## 2. Finding your way around
 
-**On a phone:** the bar at the bottom has **Today, Orders, Products, Prices** and **More**. *More* opens every other screen. The red number on *Orders* is how many new orders are waiting.
+**The same five sections everywhere** (bottom bar on a phone, left menu on a computer): **Orders, Products, Reports, Shop, Account**. Open a section and its screens are tabs along the top of the page. The red number on *Orders* is how many new orders are waiting.
 
-**On a computer:** the menu is on the left, in five groups. The arrows at its top shrink it to icons.
-
-| Group | Screens |
+| Section | Tabs |
 |---|---|
 | Orders | Today, Live orders, Order history |
-| Catalogue | Products, Update prices, Offers |
-| Insights | Sales, Feedback |
+| Products | Products, Change many prices, Offers |
+| Reports | Sales, Feedback |
 | Shop | Shop settings, Website content |
 | Account | Security, Activity log, Admins (owner only) |
+
+**Quick price change:** in *Products*, tap a price, type the new one and press Enter. It saves at once and *Undo* is offered.
 
 ### The status pill
 At the top of every screen, a pill says what customers can do **right now**:
@@ -321,3 +321,20 @@ For anything else, ask the owner or the person who set up the website.
 | Edit policies, phone number, radius, slots | Website content |
 | Block a fake caller | Order → More → Block this phone number |
 | See who changed something | Activity log |
+
+---
+
+## CMS: edit the website and watch it change
+
+Open **CMS** in the menu. The left side lists the parts of the website you can change; the right side shows the real website.
+
+**First time only:** if you see a yellow "One-time setup" card, press **Copy SQL**, open Supabase, go to SQL Editor, paste and Run, then press **I have run it**. (The same script is in `supabase/cms.sql`.)
+
+- **Home page banner, Top notice bar, Why choose us, Our process, Closing call to action:** type in the boxes and the page on the right changes as you type. Pictures are chosen from the **Pictures** library (upload once, reuse anywhere).
+- **Draft and Publish:** your work saves itself as a draft (you will see "Draft saved"). Nothing is public until you press **Publish**. **Throw away changes** goes back to what is live.
+- **History:** every Publish is kept. Open **History** and press **Use this** on any older version to load it into your draft, then Publish it.
+- **Undo / Redo:** the arrows above the preview, or Ctrl+Z and Ctrl+Y. Ctrl+S saves the draft.
+- **Google title & description:** what search results show for the home page.
+- **Reviews, Questions & answers, Contact & delivery details, Policies:** these keep their own Save button and go live straight away; the preview then refreshes.
+- The preview can be switched to phone width. While the shop is closed the home banner shows the closed view, so open the shop to see banner changes.
+- **Products, prices & photos** link to the product screens.

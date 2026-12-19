@@ -1,6 +1,7 @@
 import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { getSupabase } from "@/lib/supabase";
 import { mergeBusiness, type Business, type BusinessOverrides } from "@/lib/content-schema";
+import { readPublishedSiteText } from "@/lib/cms-db";
 import { testimonials as defaultTestimonials, type Testimonial } from "@/data/testimonials";
 import { defaultFaqs, type Faq } from "@/data/faqs";
 import { BUILT_IN_POLICY_DATE, DEFAULT_POLICIES, POLICY_SLUGS, type PolicyDoc, type PolicySlug } from "@/data/policy-defaults";
@@ -26,7 +27,10 @@ async function readBusiness(): Promise<Business> {
     return mergeBusiness(null);
   }
   const by = Object.fromEntries((data ?? []).map((r) => [r.key, r.value]));
-  return mergeBusiness({ ...(by.business ?? {}), hours: by.hours ?? undefined } as BusinessOverrides);
+  const merged = mergeBusiness({ ...(by.business ?? {}), hours: by.hours ?? undefined } as BusinessOverrides);
+  // A notice bar published from Admin -> CMS wins over the older setting.
+  const notice = (await readPublishedSiteText()).announcement;
+  return notice ? { ...merged, announcement: notice } : merged;
 }
 
 export const getBusiness = unstable_cache(readBusiness, ["business-details"], cacheOpts);
@@ -122,3 +126,7 @@ export function formatPolicyDate(updatedAt: string | null): string {
   if (!updatedAt) return BUILT_IN_POLICY_DATE;
   return new Date(updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
 }
+
+// ---------------------------------------------------------------- home page wording and pictures (Admin -> CMS)
+export const getSiteText = unstable_cache(readPublishedSiteText, ["site-text"], cacheOpts);
+export const getSiteTextFresh = readPublishedSiteText;

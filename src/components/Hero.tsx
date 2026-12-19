@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useShopStatus } from "@/context/ShopStatusContext";
+import type { SiteText } from "@/lib/site-text";
 
 const INTERVAL = 8000;
 
@@ -48,9 +49,10 @@ const heroSlides = [
   },
 ];
 
-export default function Hero() {
+export default function Hero({ texts }: { texts?: SiteText["hero"] }) {
   const [current, setCurrent] = useState(0);
   const [fading, setFading] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const router = useRouter();
   const touchX = useRef<number | null>(null);
   const shop = useShopStatus();
@@ -67,14 +69,33 @@ export default function Hero() {
   const prev = useCallback(() => goTo(current - 1), [current, goTo]);
 
   useEffect(() => {
+    if (pinned) return;
     const timer = window.setInterval(next, INTERVAL);
     return () => window.clearInterval(timer);
-  }, [next]);
+  }, [next, pinned]);
 
-  const slide = heroSlides[current];
+  // Admin -> CMS preview: show (and hold) the banner that is being edited.
+  useEffect(() => {
+    const show = (e: Event) => {
+      const i = Number((e as CustomEvent).detail);
+      if (Number.isInteger(i)) {
+        setPinned(true);
+        setFading(false);
+        setCurrent(((i % heroSlides.length) + heroSlides.length) % heroSlides.length);
+      }
+    };
+    window.addEventListener("kg-cms-hero", show);
+    return () => window.removeEventListener("kg-cms-hero", show);
+  }, []);
+
+  const base = heroSlides[current];
+  const edited = texts?.[current];
+  const [line1, ...rest] = (edited?.headline ?? base.headline.join("\n")).split("\n");
+  const slide = { ...base, headline: [line1, rest.join(" ")], subtext: edited?.subtext ?? base.subtext };
 
   return (
     <section
+      data-cms-section="hero"
       className="relative w-full min-h-[85vh] lg:min-h-screen overflow-hidden bg-[#1a120e]"
       onTouchStart={(e) => {
         touchX.current = e.touches[0].clientX;
@@ -98,7 +119,8 @@ export default function Hero() {
             >
               <Image
                 key={active ? `${s.id}-live` : s.id}
-                src={s.image}
+                src={texts?.[index]?.image || s.image}
+                data-cms-img={`hero.${index}.image`}
                 alt=""
                 fill
                 priority={index === 0}
@@ -168,14 +190,15 @@ export default function Hero() {
               transition: "opacity 0.35s ease, transform 0.35s ease",
             }}
           >
-            {slide.headline[0]}
+            <span data-cms={`hero.${current}.headline.0`}>{slide.headline[0]}</span>
             <br />
-            <span className="bg-gradient-to-r from-amber-200 to-orange-300 bg-clip-text text-transparent">
+            <span data-cms={`hero.${current}.headline.1`} className="bg-gradient-to-r from-amber-200 to-orange-300 bg-clip-text text-transparent">
               {slide.headline[1]}
             </span>
           </h1>
 
           <p
+            data-cms={`hero.${current}.subtext`}
             className="text-white/80 text-base sm:text-lg leading-relaxed mb-8 sm:mb-10 max-w-md"
             style={{
               opacity: fading ? 0 : 1,

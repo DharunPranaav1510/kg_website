@@ -1,115 +1,58 @@
 import Image from "next/image";
 import { Leaf, FlaskConical, Award, CheckCircle } from "lucide-react";
-import { getBusiness } from "@/lib/content";
+import { getBusiness, getSiteText } from "@/lib/content";
+import Lines from "@/components/Lines";
 
-const pillars = [
-	{
-		icon: Leaf,
-		title: "Farm Fresh Products",
-		description:
-			"We work directly with trusted farms, cutting out middlemen to bring you the freshest produce possible — sourced and delivered within 24 hours.",
-	},
-	{
-		icon: FlaskConical,
-		title: "Strict Hygiene",
-		description:
-			"Our processing facility follows strict hygiene protocols at every step. Clean hands, clean blades, clean packaging — always.",
-	},
-	{
-		icon: Award,
-		title: "Expert Processing",
-		description:
-			"Our trained butchers bring years of expertise to every cut. Precise, consistent, and crafted for the way you cook.",
-	},
-	{
-		icon: CheckCircle,
-		title: "Trusted Quality",
-		description:
-			"Every batch is quality-checked before dispatch. If it doesn't meet our standards, it doesn't reach your table. Simple as that.",
-	},
-];
+const pillarIcons = [Leaf, FlaskConical, Award, CheckCircle];
 
 export default async function WhyKGFoods() {
-  const business = await getBusiness();
-	return (
-		<section className="py-24 bg-background overflow-hidden">
-			<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-				<div className="grid lg:grid-cols-2 gap-16 xl:gap-24 items-center">
-					{/* Image side */}
-					<div className="relative order-2 lg:order-1">
-						<div className="relative rounded-2xl overflow-hidden aspect-[4/5] shadow-card">
-							<Image
-								src="/images/about/about-company.jpg"
-								alt="KG Foods processing facility and team"
-								fill
-								className="object-cover"
-								sizes="(max-width: 1024px) 100vw, 50vw"
-							/>
-							{/* Overlay info card */}
-							<div className="absolute bottom-6 left-6 right-6 bg-white/95 backdrop-blur-sm rounded-xl p-5 shadow-soft">
-								<div className="flex items-center gap-4">
-									<div className="w-12 h-12 rounded-full bg-success/10 flex items-center justify-center flex-shrink-0">
-										<CheckCircle
-											size={22}
-											className="text-success"
-											strokeWidth={1.75}
-										/>
-									</div>
-									<div>
-										<div className="font-semibold text-sm text-primary-text">
-											FSSAI Certified Facility
-										</div>
-										<div className="text-xs text-secondary-text mt-0.5">
-											{business.address.city}, {business.address.state}
-										</div>
-									</div>
-								</div>
-							</div>
-						</div>
+  const [business, siteText] = await Promise.all([getBusiness(), getSiteText()]);
+  const why = siteText.why;
+  return (
+    <section data-cms-section="why" className="py-16 sm:py-24 bg-background">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-start">
+          <div className="order-2 lg:order-1">
+            <div className="relative rounded-2xl overflow-hidden aspect-[4/5]">
+              <Image
+                src={why.image || "/images/about/about-company.jpg"}
+                data-cms-img="why.image"
+                alt="KG Foods processing facility and team"
+                fill
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+              />
+            </div>
+            <p className="mt-3 text-sm text-secondary-text">
+              <span className="font-semibold text-primary-text">FSSAI certified facility</span>
+              {" · "}
+              {business.address.city}, {business.address.state}
+            </p>
+          </div>
 
-						{/* Decorative element */}
-						<div className="absolute -bottom-8 -left-8 w-48 h-48 rounded-full bg-accent/5 -z-10" />
-						<div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-success/5 -z-10" />
-					</div>
-
-					{/* Content side */}
-					<div className="order-1 lg:order-2">
-						<span className="section-label block mb-4">Why Choose Us</span>
-						<h2 className="section-title mb-6">
-							The KG Foods
-							<br />
-							Difference
-						</h2>
-						<p className="section-subtitle mb-12 max-w-lg">
-							We started KG Foods because we believed every family deserved access
-							to clean, fresh, honestly-processed meat — not the mystery packages
-							from the cold shelf.
-						</p>
-
-						<div className="flex flex-col gap-8">
-							{pillars.map((pillar, idx) => (
-								<div key={idx} className="flex gap-5 group">
-									<div className="w-12 h-12 rounded-xl bg-accent/8 flex items-center justify-center flex-shrink-0 transition-colors duration-200 group-hover:bg-accent/15">
-										<pillar.icon
-											size={20}
-											className="text-accent"
-											strokeWidth={1.75}
-										/>
-									</div>
-									<div>
-										<h3 className="font-semibold text-base text-primary-text mb-1">
-											{pillar.title}
-										</h3>
-										<p className="text-sm text-secondary-text leading-relaxed">
-											{pillar.description}
-										</p>
-									</div>
-								</div>
-							))}
-						</div>
-					</div>
-				</div>
-			</div>
-		</section>
-	);
+          <div className="order-1 lg:order-2">
+            <span data-cms="why.label" className="section-label block mb-3">{why.label}</span>
+            <h2 data-cms="why.title" className="section-title mb-5">
+              <Lines text={why.title} />
+            </h2>
+            <p data-cms="why.subtitle" className="section-subtitle mb-10 max-w-lg">{why.subtitle}</p>
+            <ul className="divide-y divide-warm-gray border-y border-warm-gray">
+              {why.pillars.map((pillar, idx) => {
+                const Icon = pillarIcons[idx % pillarIcons.length];
+                return (
+                  <li key={idx} className="flex gap-4 py-5">
+                    <Icon size={20} className="text-accent mt-0.5 flex-shrink-0" strokeWidth={1.75} />
+                    <div>
+                      <h3 data-cms={`why.pillars.${idx}.title`} className="font-semibold text-base text-primary-text mb-1">{pillar.title}</h3>
+                      <p data-cms={`why.pillars.${idx}.description`} className="text-sm text-secondary-text leading-relaxed">{pillar.description}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 }

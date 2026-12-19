@@ -99,6 +99,23 @@ export default function ProductsPanel() {
     }
   }
 
+  /** Tap a price, type the new one, press Enter. Saves at once and can be undone. */
+  async function setPrice(p: AdminProduct, price: number) {
+    if (price === p.pricePerKg) return;
+    const old = p.pricePerKg;
+    const apply = async (v: number) => {
+      setProducts((all) => all && all.map((x) => (x.id === p.id ? { ...x, pricePerKg: v } : x)));
+      await adminApi(`/api/admin/products/${p.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pricePerKg: v }) });
+    };
+    try {
+      await apply(price);
+      toast({ text: `${p.name} price: ${rupees(old)} → ${rupees(price)}.`, undo: () => apply(old) });
+    } catch (e) {
+      setProducts((all) => all && all.map((x) => (x.id === p.id ? { ...x, pricePerKg: old } : x)));
+      toast({ text: `${p.name} price was not changed. ${(e as Error).message}`, tone: "error", retry: () => setPrice(p, price) });
+    }
+  }
+
   async function save() {
     if (!draft) return;
     setBusy(true);
@@ -206,6 +223,7 @@ export default function ProductsPanel() {
     );
   };
   const unit = (p: AdminProduct) => (p.isEgg ? "dozen" : "kg");
+  const priceCell = (p: AdminProduct) => <PriceEdit key={`${p.id}-${p.pricePerKg}`} product={p} unit={unit(p)} onSave={(v) => setPrice(p, v)} />;
 
   return (
     <section className="mx-auto max-w-6xl">
@@ -246,6 +264,7 @@ export default function ProductsPanel() {
         </div>
       )}
 
+      <p className="mb-3 text-base text-secondary-text">Tap a price to change it. Use the switch for stock. Use <b>Edit</b> for photo, description and offer.</p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search products" aria-label="Search products" className="min-h-12 min-w-[12rem] flex-1 rounded-full border border-warm-gray bg-white px-4 text-base outline-none focus:border-accent" />
         <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Category" className="min-h-12 rounded-full border border-warm-gray bg-white px-4 text-base">
@@ -290,7 +309,7 @@ export default function ProductsPanel() {
                     </td>
                     <td className="px-3 py-2 font-medium">{p.name}</td>
                     <td className="px-3 py-2 text-secondary-text">{p.category}</td>
-                    <td className="px-3 py-2 tabular-nums">{rupees(p.pricePerKg)} / {unit(p)}</td>
+                    <td className="px-3 py-1">{priceCell(p)}</td>
                     <td className="px-3 py-1">{stockSwitch(p)}</td>
                     <td className="px-3 py-2">{tags(p)}</td>
                     <td className="px-3 py-2">
@@ -314,7 +333,7 @@ export default function ProductsPanel() {
                   <img src={p.image} alt="" className="h-16 w-16 flex-shrink-0 rounded-xl bg-warm-gray object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-base font-semibold">{p.name}</p>
-                    <p className="text-base tabular-nums text-secondary-text">{rupees(p.pricePerKg)} / {unit(p)}</p>
+                    {priceCell(p)}
                     {tags(p)}
                   </div>
                 </div>
@@ -350,5 +369,44 @@ export default function ProductsPanel() {
         />
       )}
     </section>
+  );
+}
+
+function PriceEdit({ product, unit, onSave }: { product: { name: string; pricePerKg: number }; unit: string; onSave: (v: number) => void }) {
+  const [value, setValue] = useState<string | null>(null);
+  if (value === null) {
+    return (
+      <button onClick={() => setValue(String(product.pricePerKg))} aria-label={`Change price of ${product.name}`} className="flex min-h-12 items-center gap-1 rounded-lg px-2 text-base tabular-nums hover:bg-cream">
+        <span className="font-semibold">{rupees(product.pricePerKg)}</span>
+        <span className="text-secondary-text">/ {unit}</span>
+        <Pencil size={14} className="ml-1 text-secondary-text" aria-hidden="true" />
+      </button>
+    );
+  }
+  const n = Number(value);
+  const ok = value.trim() !== "" && Number.isFinite(n) && n >= 0 && n <= 100000;
+  const commit = () => {
+    if (ok) onSave(n);
+    setValue(null);
+  };
+  return (
+    <span className="flex items-center gap-1">
+      <span className="text-base">₹</span>
+      <input
+        autoFocus
+        inputMode="decimal"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+          if (e.key === "Escape") setValue(null);
+        }}
+        aria-label={`New price for ${product.name}`}
+        className={`min-h-12 w-24 rounded-lg border px-2 text-base tabular-nums outline-none ${ok ? "border-accent" : "border-red-400"}`}
+      />
+      <button onClick={commit} disabled={!ok} className="min-h-12 rounded-full bg-accent px-4 text-base font-medium text-white disabled:opacity-50">Save</button>
+      <button onClick={() => setValue(null)} className="min-h-12 px-2 text-base text-secondary-text">Cancel</button>
+    </span>
   );
 }

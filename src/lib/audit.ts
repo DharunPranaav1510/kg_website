@@ -31,6 +31,9 @@ export type AuditAction =
   | "category_removed"
   | "category_renamed"
   | "offers_changed"
+  | "cms_published"
+  | "cms_restored"
+  | "cms_media_changed"
   | "bill_printed";
 
 /**

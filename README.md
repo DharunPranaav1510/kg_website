@@ -25,6 +25,12 @@ A modern Next.js e-commerce website for KG Foods, featuring a beautiful UI built
 └── pyscraper.py         # Python utility for data scraping
 ```
 
+## Branch Workflow
+
+- `main` is the production branch (deployed to production on Vercel). Don't commit to it directly.
+- `dev` is where all ongoing work happens. Branch off `dev` for features if you like, and merge back into `dev`.
+- To release, open a pull request from `dev` into `main`. Merging it deploys to production.
+
 ## Quick Start
 
 ### Prerequisites

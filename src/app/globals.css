@@ -40,7 +40,7 @@ body {
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-accent text-white font-medium text-sm tracking-wide rounded-full transition-all duration-200 hover:bg-accent-light hover:shadow-hover active:scale-95;
+    @apply inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-accent text-white font-medium text-sm tracking-wide rounded-full transition-all duration-200 hover:bg-accent-light active:scale-95;
   }
 
   .btn-secondary {
@@ -52,11 +52,11 @@ body {
   }
 
   .section-label {
-    @apply text-xs font-semibold tracking-[0.2em] uppercase text-accent;
+    @apply text-sm font-medium text-accent;
   }
 
   .section-title {
-    @apply font-display text-3xl md:text-4xl lg:text-5xl text-primary-text;
+    @apply font-display text-3xl md:text-4xl text-primary-text;
   }
 
   .section-subtitle {
@@ -64,7 +64,7 @@ body {
   }
 
   .card-base {
-    @apply bg-white rounded-2xl shadow-card overflow-hidden transition-all duration-300 hover:shadow-hover hover:-translate-y-1;
+    @apply bg-white rounded-2xl border border-warm-gray overflow-hidden transition-shadow duration-200 hover:shadow-soft;
   }
 
   .image-placeholder {
@@ -202,3 +202,32 @@ body:has(.kg-mobile)[data-cart-step="form"] .kg-tabbar { display: none; }
 .kg-shine { position: relative; overflow: hidden; }
 .kg-shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent); animation: kg-shine 5s ease-in-out 1.5s infinite; pointer-events: none; }
 .kg-rise { animation: kg-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* ---------------------------------------------------------------------------
+   Admin -> CMS motion. Short and calm; switched off for people who ask for less motion.
+   --------------------------------------------------------------------------- */
+@keyframes kg-cms-pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes kg-cms-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kg-cms-slide-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes kg-cms-shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+@keyframes kg-cms-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes kg-cms-check { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.kg-cms-pop { animation: kg-cms-pop 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--d, 0ms); }
+.kg-cms-fade { animation: kg-cms-fade 0.2s ease-out both; }
+.kg-cms-slide-in { animation: kg-cms-slide-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.kg-cms-pulse { animation: kg-cms-pulse 1s ease-in-out infinite; }
+.kg-cms-check { animation: kg-cms-check 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+.kg-cms-shimmer {
+  background: linear-gradient(90deg, #f5f0e8 25%, #fffdf9 50%, #f5f0e8 75%);
+  background-size: 200% 100%;
+  animation: kg-cms-shimmer 1.4s linear infinite;
+}
+.kg-cms-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.kg-cms-collapse[data-open="true"] { grid-template-rows: 1fr; }
+.kg-cms-collapse > div { overflow: hidden; min-height: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-cms-pop, .kg-cms-fade, .kg-cms-slide-in, .kg-cms-pulse, .kg-cms-check, .kg-cms-shimmer { animation: none; }
+  .kg-cms-collapse { transition: none; }
+}
