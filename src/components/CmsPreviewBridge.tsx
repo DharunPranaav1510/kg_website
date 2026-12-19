@@ -28,7 +28,17 @@ export default function CmsPreviewBridge() {
         for (const [path, v] of Object.entries(d.values)) {
           if (typeof v !== "string") continue;
           document.querySelectorAll(`[data-cms="${CSS.escape(path)}"]`).forEach((el) => setText(el, v));
+          if (v) {
+            document.querySelectorAll(`[data-cms-img="${CSS.escape(path)}"]`).forEach((el) => {
+              const img = el as HTMLImageElement;
+              if (img.getAttribute("src") === v) return;
+              img.removeAttribute("srcset");
+              img.src = v;
+            });
+          }
         }
+      } else if (d.type === "kg-cms-notice") {
+        window.dispatchEvent(new CustomEvent("kg-cms-notice", { detail: (d as { notice?: unknown }).notice }));
       } else if (d.type === "kg-cms-section") {
         if (typeof d.hero === "number") window.dispatchEvent(new CustomEvent("kg-cms-hero", { detail: d.hero }));
         const el = typeof d.section === "string" ? document.querySelector(`[data-cms-section="${CSS.escape(d.section)}"]`) : null;

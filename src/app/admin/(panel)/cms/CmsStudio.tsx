@@ -1,415 +1,329 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ExternalLink, Eye, Monitor, Pencil, RefreshCw, Smartphone } from "lucide-react";
-import { DEFAULT_SITE_TEXT, mergeSiteText, type SiteText } from "@/lib/site-text";
-import { adminApi } from "../../api";
+import { AlertTriangle, Check, ChevronDown, ExternalLink, Eye, History, Images, Lock, Pencil, Redo2, Undo2, UploadCloud } from "lucide-react";
 import { useUi } from "../../ui";
 import BusinessEditor from "../content/BusinessEditor";
 import FaqEditor from "../content/FaqEditor";
 import PoliciesEditor from "../content/PoliciesEditor";
 import TestimonialsEditor from "../content/TestimonialsEditor";
-import { Field, Notice, fieldCls, useFlash } from "../content/ui";
-import { flattenSiteText, sameText } from "./preview";
+import type { SiteText } from "@/lib/site-text";
+import { CtaEditor, HeroEditor, NoticeEditor, ProcessEditor, SeoEditor, WhyEditor, type EditorProps } from "./editors";
+import HistoryDrawer from "./HistoryDrawer";
+import MediaLibrary from "./MediaLibrary";
+import Preview, { type PreviewHandle } from "./Preview";
+import SetupCard from "./SetupCard";
+import { useCmsDocument } from "./useCmsDocument";
 
-type TextSection = "hero" | "why" | "process" | "cta";
-type SectionId = TextSection | "faq" | "reviews" | "policies" | "business";
+type SectionId = "hero" | "why" | "process" | "reviews" | "faq" | "cta" | "notice" | "seo" | "business" | "policies";
 
 interface SectionDef {
   id: SectionId;
   label: string;
   hint: string;
-  /** Typed text shows on the page straight away (before saving). Others refresh after you save. */
-  live: boolean;
+  /** Part of the document this section edits (undefined for sections that save on their own). */
+  part?: (t: SiteText) => unknown;
   page: string;
   scroll: string;
+  Editor?: (p: EditorProps) => React.ReactNode;
+  /** Typing shows on the page straight away. */
+  live?: boolean;
 }
 
 const SECTIONS: SectionDef[] = [
-  { id: "hero", label: "Home page banner", hint: "The big pictures and headings at the top", live: true, page: "/", scroll: "hero" },
-  { id: "why", label: "Why choose us", hint: "Intro and four reasons", live: true, page: "/", scroll: "why" },
-  { id: "process", label: "Our process", hint: "Farm to doorstep steps", live: true, page: "/", scroll: "process" },
-  { id: "reviews", label: "Customer reviews", hint: "Reviews shown on the home page", live: false, page: "/", scroll: "reviews" },
-  { id: "faq", label: "Questions & answers (FAQ)", hint: "Common questions on the home page", live: false, page: "/", scroll: "faq" },
-  { id: "cta", label: "Closing call to action", hint: "The dark box near the bottom", live: true, page: "/", scroll: "cta" },
-  { id: "business", label: "Contact, delivery & notice bar", hint: "Phone, address, delivery fees, top notice", live: false, page: "/contact", scroll: "top" },
-  { id: "policies", label: "Policies", hint: "Privacy, terms, delivery, refunds", live: false, page: "/policies", scroll: "top" },
+  { id: "hero", label: "Home page banner", hint: "Pictures, headings and text at the top", part: (t) => t.hero, page: "/", scroll: "hero", Editor: HeroEditor, live: true },
+  { id: "notice", label: "Top notice bar", hint: "Festival timings, offers", part: (t) => t.announcement, page: "/", scroll: "top", Editor: NoticeEditor, live: true },
+  { id: "why", label: "Why choose us", hint: "Intro, photo and four reasons", part: (t) => t.why, page: "/", scroll: "why", Editor: WhyEditor, live: true },
+  { id: "process", label: "Our process", hint: "Farm to doorstep steps", part: (t) => t.process, page: "/", scroll: "process", Editor: ProcessEditor, live: true },
+  { id: "reviews", label: "Customer reviews", hint: "Saves on its own", page: "/", scroll: "reviews" },
+  { id: "faq", label: "Questions & answers", hint: "Saves on its own", page: "/", scroll: "faq" },
+  { id: "cta", label: "Closing call to action", hint: "The dark box near the bottom", part: (t) => t.cta, page: "/", scroll: "cta", Editor: CtaEditor, live: true },
+  { id: "seo", label: "Google title & description", hint: "How the shop appears in search", part: (t) => t.seo, page: "/", scroll: "top", Editor: SeoEditor },
+  { id: "business", label: "Contact & delivery details", hint: "Saves on its own", page: "/contact", scroll: "top" },
+  { id: "policies", label: "Policies", hint: "Saves on its own", page: "/policies", scroll: "top" },
 ];
 
-const PAGES = [
-  { path: "/", label: "Home" },
-  { path: "/shop", label: "Shop" },
-  { path: "/about", label: "About" },
-  { path: "/contact", label: "Contact" },
-  { path: "/policies", label: "Policies" },
-];
-
-type Device = "desktop" | "phone";
-const DESKTOP_W = 1280;
-const PHONE = { w: 390, h: 780 };
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "");
 
 export default function CmsStudio() {
-  const { toast } = useUi();
-  const [saved, setSaved] = useState<SiteText | null>(null);
-  const [draft, setDraft] = useState<SiteText | null>(null);
-  const [open, setOpen] = useState<SectionId>("hero");
-  const [heroIdx, setHeroIdx] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [path, setPath] = useState("/");
-  const [device, setDevice] = useState<Device>("desktop");
+  const { toast, confirm } = useUi();
+  const doc = useCmsDocument();
+  const { draft, published } = doc;
+  const preview = useRef<PreviewHandle>(null);
+
+  const [open, setOpen] = useState<SectionId | null>("hero");
+  const [visited, setVisited] = useState<Set<SectionId>>(new Set(["hero"]));
   const [mobileTab, setMobileTab] = useState<"edit" | "preview">("edit");
-  const [frameKey, setFrameKey] = useState(0);
-  const [ready, setReady] = useState(false);
-  const { msg, flash } = useFlash();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [picker, setPicker] = useState<{ current: string; done: (url: string) => void } | null>(null);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
 
-  const frame = useRef<HTMLIFrameElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ w: 800, h: 600 });
-  const draftRef = useRef<SiteText | null>(null);
-  draftRef.current = draft;
+  const setup = doc.status === "setup";
+  const changed = useMemo(() => SECTIONS.filter((s) => s.part && draft && published && !same(s.part(draft), s.part(published))), [draft, published]);
 
-  const dirty = !!saved && !!draft && !sameText(saved, draft);
+  // ---- section handling
+  const choose = (s: SectionDef) => {
+    if (open === s.id) return setOpen(null);
+    setOpen(s.id);
+    setVisited((v) => new Set(v).add(s.id));
+    preview.current?.goTo(s.page);
+    preview.current?.focus(s.scroll, s.id === "hero" ? 0 : undefined);
+  };
+  const focus = useCallback((section: string, hero?: number) => preview.current?.focus(section, hero), []);
+  const openPicker = useCallback((current: string, done: (url: string) => void) => setPicker({ current, done }), []);
 
-  // ---- load the saved wording
+  // ---- the existing editors (reviews, FAQ, policies, contact) refresh the page after they save
   useEffect(() => {
-    adminApi("/api/admin/site-text")
-      .then((d) => {
-        const t = mergeSiteText(d.siteText);
-        setSaved(t);
-        setDraft(t);
-      })
-      .catch((e) => flash("error", (e as Error).message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ---- keep the preview area measured so the page can be scaled to fit
-  useEffect(() => {
-    const el = stage.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
-    ro.observe(el);
-    setBox({ w: el.clientWidth, h: el.clientHeight });
-    return () => ro.disconnect();
-  }, [mobileTab]);
-
-  // ---- send to the preview
-  const post = useCallback((msg: unknown) => {
-    frame.current?.contentWindow?.postMessage(msg, window.location.origin);
-  }, []);
-  const pushDraft = useCallback(() => {
-    if (draftRef.current) post({ type: "kg-cms-set", values: flattenSiteText(draftRef.current) });
-  }, [post]);
-
-  useEffect(() => {
-    if (!ready || !draft) return;
-    const t = window.setTimeout(pushDraft, 80);
-    return () => window.clearTimeout(t);
-  }, [draft, ready, pushDraft]);
-
-  const scrollPreview = useCallback(
-    (section: string, hero?: number) => post({ type: "kg-cms-section", section, hero }),
-    [post]
-  );
-
-  // The page inside the frame says when it has loaded (also after every reload).
-  useEffect(() => {
-    const onMsg = (e: MessageEvent) => {
-      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
-      const d = e.data as { type?: string; path?: string } | null;
-      if (d?.type !== "kg-cms-ready") return;
-      setReady(true);
-      if (d.path) setPath(d.path);
-      pushDraft();
-    };
-    window.addEventListener("message", onMsg);
-    return () => window.removeEventListener("message", onMsg);
-  }, [pushDraft]);
-
-  // Anything saved in the embedded editors (reviews, FAQ, policies, contact) refreshes the page.
-  useEffect(() => {
-    const onSaved = () => window.setTimeout(() => reload(), 400);
+    const onSaved = () => window.setTimeout(() => preview.current?.reload(), 500);
     window.addEventListener("kg-admin-saved", onSaved);
     return () => window.removeEventListener("kg-admin-saved", onSaved);
   }, []);
 
+  // ---- keyboard: Ctrl/Cmd+S saves, Ctrl+Z / Ctrl+Y outside text boxes
   useEffect(() => {
-    if (!dirty) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      const typing = e.target instanceof HTMLElement && /^(input|textarea|select)$/i.test(e.target.tagName);
+      if (k === "s") {
+        e.preventDefault();
+        void doc.flush().then(() => toast({ text: "Draft saved.", ms: 2000 }));
+      } else if (!typing && k === "z") {
+        e.preventDefault();
+        e.shiftKey ? doc.redo() : doc.undo();
+      } else if (!typing && k === "y") {
+        e.preventDefault();
+        doc.redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [doc, toast]);
+
+  // ---- leaving with work that has not reached the server
+  useEffect(() => {
+    if (!doc.unsynced) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [doc.unsynced]);
 
-  function reload() {
-    setReady(false);
-    setFrameKey((k) => k + 1);
-  }
-
-  function choose(s: SectionDef) {
-    const next = open === s.id ? null : s.id;
-    if (next) {
-      setOpen(next);
-      if (s.page !== path && !(s.page === "/" && path === "/")) {
-        setReady(false);
-        setPath(s.page);
-        setFrameKey((k) => k + 1);
-      }
-      scrollPreview(s.scroll, s.id === "hero" ? heroIdx : undefined);
-    } else {
-      setOpen("" as SectionId);
-    }
-  }
-
-  async function save() {
-    if (!draft) return;
-    setSaving(true);
+  async function discard() {
+    const r = await confirm({ title: "Throw away your unpublished changes?", body: "The draft goes back to what is live on the website.", confirmLabel: "Throw away changes", danger: true });
+    if (r.choice !== "confirm") return;
     try {
-      const d = await adminApi("/api/admin/site-text", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft) });
-      const t = mergeSiteText(d.siteText);
-      setSaved(t);
-      setDraft(t);
-      toast({ text: "Published. The shop now shows your changes." });
+      await doc.discard();
+      toast({ text: "Draft cleared. It matches the live site again." });
     } catch (e) {
-      flash("error", (e as Error).message);
-    } finally {
-      setSaving(false);
+      toast({ text: (e as Error).message, tone: "error" });
     }
   }
 
-  const upd = (fn: (d: SiteText) => void) =>
-    setDraft((cur) => {
-      if (!cur) return cur;
-      const next = JSON.parse(JSON.stringify(cur)) as SiteText;
-      fn(next);
-      return next;
-    });
-
-  const resetSection = (id: TextSection) => upd((d) => Object.assign(d, { [id]: JSON.parse(JSON.stringify(DEFAULT_SITE_TEXT[id])) }));
-
-  // ---- preview sizing
-  const frameW = device === "desktop" ? DESKTOP_W : PHONE.w;
-  const frameH = device === "desktop" ? Math.max(200, Math.round(box.h / Math.min(1, (box.w - 8) / DESKTOP_W))) : PHONE.h;
-  const scale = device === "desktop" ? Math.min(1, (box.w - 8) / DESKTOP_W) : Math.min(1, (box.h - 8) / PHONE.h, (box.w - 8) / PHONE.w);
-  const src = useMemo(() => `${path}${path.includes("?") ? "&" : "?"}cmspreview=1`, [path]);
-
-  const heroTabs = (
-    <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Banner">
-      {DEFAULT_SITE_TEXT.hero.map((_, i) => (
-        <button
-          key={i}
-          type="button"
-          role="tab"
-          aria-selected={heroIdx === i}
-          onClick={() => {
-            setHeroIdx(i);
-            scrollPreview("hero", i);
-          }}
-          className={`min-h-11 flex-shrink-0 rounded-full border px-4 text-sm font-medium ${heroIdx === i ? "border-accent bg-accent text-white" : "border-warm-gray bg-white text-secondary-text"}`}
-        >
-          {["Chicken", "Mutton", "Eggs", "Ready-to-Cook"][i]}
-        </button>
-      ))}
-    </div>
-  );
-
-  function textSection(id: TextSection) {
-    if (!draft) return null;
-    return (
-      <div className="space-y-4">
-        {id === "hero" && (
-          <>
-            {heroTabs}
-            <Area label="Heading" hint="Two lines: press Enter between them. The second line is shown in colour." rows={2} max={80} value={draft.hero[heroIdx].headline} onChange={(v) => upd((d) => (d.hero[heroIdx].headline = v))} />
-            <Area label="Short text under the heading" rows={3} max={240} value={draft.hero[heroIdx].subtext} onChange={(v) => upd((d) => (d.hero[heroIdx].subtext = v))} />
-            <p className="text-sm text-secondary-text">The pictures and the Shop button for each banner are not changed here.</p>
-          </>
-        )}
-        {id === "why" && (
-          <>
-            <Line label="Small label" max={60} value={draft.why.label} onChange={(v) => upd((d) => (d.why.label = v))} />
-            <Area label="Heading" rows={2} max={80} value={draft.why.title} onChange={(v) => upd((d) => (d.why.title = v))} />
-            <Area label="Intro" rows={3} max={400} value={draft.why.subtitle} onChange={(v) => upd((d) => (d.why.subtitle = v))} />
-            {draft.why.pillars.map((p, i) => (
-              <Card key={i} title={`Reason ${i + 1}`}>
-                <Line label="Title" max={60} value={p.title} onChange={(v) => upd((d) => (d.why.pillars[i].title = v))} />
-                <Area label="Text" rows={3} max={300} value={p.description} onChange={(v) => upd((d) => (d.why.pillars[i].description = v))} />
-              </Card>
-            ))}
-          </>
-        )}
-        {id === "process" && (
-          <>
-            <Line label="Small label" max={60} value={draft.process.label} onChange={(v) => upd((d) => (d.process.label = v))} />
-            <Area label="Heading" rows={2} max={80} value={draft.process.title} onChange={(v) => upd((d) => (d.process.title = v))} />
-            <Area label="Intro" rows={3} max={400} value={draft.process.subtitle} onChange={(v) => upd((d) => (d.process.subtitle = v))} />
-            {draft.process.steps.map((p, i) => (
-              <Card key={i} title={`Step ${i + 1}`}>
-                <Line label="Title" max={40} value={p.title} onChange={(v) => upd((d) => (d.process.steps[i].title = v))} />
-                <Area label="Text" rows={3} max={300} value={p.description} onChange={(v) => upd((d) => (d.process.steps[i].description = v))} />
-              </Card>
-            ))}
-            <Line label="Line at the bottom" max={200} value={draft.process.footer} onChange={(v) => upd((d) => (d.process.footer = v))} />
-          </>
-        )}
-        {id === "cta" && (
-          <>
-            <Line label="Small label" max={80} value={draft.cta.eyebrow} onChange={(v) => upd((d) => (d.cta.eyebrow = v))} />
-            <Line label="Heading" max={80} value={draft.cta.headline} onChange={(v) => upd((d) => (d.cta.headline = v))} />
-            <Line label="Coloured word on the second line" optional max={40} value={draft.cta.highlight} onChange={(v) => upd((d) => (d.cta.highlight = v))} />
-            <Area label="Text" rows={3} max={300} value={draft.cta.subtext} onChange={(v) => upd((d) => (d.cta.subtext = v))} />
-            <p className="text-sm text-secondary-text">The delivery fee line under the buttons follows your delivery settings.</p>
-          </>
-        )}
-        <button type="button" onClick={() => resetSection(id)} className="min-h-11 text-sm font-medium text-secondary-text underline underline-offset-4">
-          Put back the original wording for this section
-        </button>
-      </div>
-    );
+  async function recheck() {
+    setChecking(true);
+    await doc.load();
+    setChecking(false);
   }
+
+  // ------------------------------------------------------------------ status pill
+  const pill = (() => {
+    if (doc.status === "loading") return <span className="kg-cms-shimmer h-9 w-40 rounded-full" />;
+    if (doc.saveState === "saving") return <Pill tone="muted"><span className="kg-cms-pulse h-2 w-2 rounded-full bg-accent" /> Saving…</Pill>;
+    if (doc.saveState === "error") {
+      return (
+        <button type="button" onClick={() => void doc.flush()} title={doc.saveError} className="flex min-h-9 items-center gap-1.5 rounded-full bg-red-50 px-3 text-sm font-medium text-red-700">
+          <AlertTriangle size={14} /> Not saved. Try again
+        </button>
+      );
+    }
+    if (doc.changedFromLive) return <Pill tone="warn"><Check size={14} className="kg-cms-check" /> Draft saved {clock(doc.meta.draftSavedAt)}</Pill>;
+    return <Pill tone="ok"><Check size={14} className="kg-cms-check" /> Live site is up to date</Pill>;
+  })();
+
+  const toolbarRight = (
+    <>
+      <button type="button" onClick={doc.undo} disabled={!doc.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className="flex h-10 w-10 items-center justify-center rounded-lg border border-warm-gray bg-white text-secondary-text transition-colors hover:bg-cream disabled:opacity-35"><Undo2 size={16} /></button>
+      <button type="button" onClick={doc.redo} disabled={!doc.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)" className="flex h-10 w-10 items-center justify-center rounded-lg border border-warm-gray bg-white text-secondary-text transition-colors hover:bg-cream disabled:opacity-35"><Redo2 size={16} /></button>
+    </>
+  );
 
   return (
     <div className="mx-auto max-w-[110rem] space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-60">
           <h1 className="font-display text-2xl sm:text-3xl">CMS</h1>
-          <p className="text-base text-secondary-text">Pick a part of the website, change it, and watch the page next to it.</p>
+          <p className="text-base text-secondary-text">Change the website and watch it update. Nothing is public until you press Publish.</p>
         </div>
-        <div className="flex items-center gap-2 lg:hidden" role="tablist">
-          {(["edit", "preview"] as const).map((t) => (
-            <button key={t} role="tab" aria-selected={mobileTab === t} onClick={() => setMobileTab(t)} className={`flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium ${mobileTab === t ? "border-accent bg-accent text-white" : "border-warm-gray bg-white text-secondary-text"}`}>
-              {t === "edit" ? <Pencil size={15} /> : <Eye size={15} />}
-              {t === "edit" ? "Edit" : "Preview"}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          {pill}
+          <button type="button" onClick={() => setLibraryOpen(true)} className="flex min-h-11 items-center gap-2 rounded-full border border-warm-gray bg-white px-4 text-sm font-medium transition-colors hover:border-accent hover:text-accent"><Images size={16} /> Pictures</button>
+          <button type="button" onClick={() => setHistoryOpen(true)} className="flex min-h-11 items-center gap-2 rounded-full border border-warm-gray bg-white px-4 text-sm font-medium transition-colors hover:border-accent hover:text-accent"><History size={16} /> History</button>
+          {doc.changedFromLive && <button type="button" onClick={discard} className="min-h-11 rounded-full px-3 text-sm font-medium text-secondary-text underline-offset-4 hover:text-red-700 hover:underline">Throw away changes</button>}
+          <button type="button" onClick={() => setPublishOpen(true)} disabled={!doc.changedFromLive || setup || doc.publishing} className="relative flex min-h-11 items-center gap-2 rounded-full bg-accent px-6 text-base font-semibold text-white shadow-soft transition-all hover:bg-accent-light active:scale-95 disabled:cursor-not-allowed disabled:opacity-40">
+            <UploadCloud size={17} /> Publish
+            {changed.length > 0 && <span className="kg-cms-pop absolute -right-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary-text px-1 text-xs font-bold">{changed.length}</span>}
+          </button>
         </div>
       </div>
 
-      <div className="grid gap-4 lg:h-[calc(100vh-13rem)] lg:min-h-[34rem] lg:grid-cols-[minmax(22rem,30rem)_1fr]">
+      <div className="flex gap-2 lg:hidden" role="tablist">
+        {(["edit", "preview"] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={mobileTab === t} onClick={() => setMobileTab(t)} className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border text-sm font-medium transition-colors ${mobileTab === t ? "border-accent bg-accent text-white" : "border-warm-gray bg-white text-secondary-text"}`}>
+            {t === "edit" ? <Pencil size={15} /> : <Eye size={15} />} {t === "edit" ? "Edit" : "Preview"}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:h-[calc(100vh-14rem)] lg:min-h-[36rem] lg:grid-cols-[minmax(23rem,31rem)_1fr]">
         {/* ------------------------------------------------ editor */}
-        <section className={`${mobileTab === "edit" ? "block" : "hidden"} min-h-0 overflow-y-auto rounded-2xl border border-warm-gray bg-white lg:block`} aria-label="Edit">
-          {msg && <div className="p-3"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
-          <ul className="divide-y divide-warm-gray">
-            {SECTIONS.map((s) => {
-              const isOpen = open === s.id;
-              return (
-                <li key={s.id}>
-                  <button type="button" aria-expanded={isOpen} onClick={() => choose(s)} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left">
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-base font-semibold">{s.label}</span>
-                      <span className="block text-sm text-secondary-text">{s.hint}</span>
-                    </span>
-                    {s.live && <span className="hidden flex-shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success sm:block">Live as you type</span>}
-                    <ChevronDown size={18} className={`flex-shrink-0 text-secondary-text transition-transform ${isOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  {isOpen && (
-                    <div className="border-t border-warm-gray bg-background/60 p-4">
-                      {s.live ? (
-                        draft ? textSection(s.id as TextSection) : <p className="text-secondary-text">Loading…</p>
-                      ) : (
-                        <div className="space-y-3">
-                          <p className="text-sm text-secondary-text">Saving here publishes straight away, and the page on the right refreshes by itself.</p>
-                          {s.id === "faq" && <FaqEditor />}
-                          {s.id === "reviews" && <TestimonialsEditor />}
-                          {s.id === "policies" && <PoliciesEditor />}
-                          {s.id === "business" && <BusinessEditor />}
-                        </div>
-                      )}
+        <section className={`${mobileTab === "edit" ? "block" : "hidden"} min-h-0 overflow-y-auto overscroll-contain rounded-2xl border border-warm-gray bg-white lg:block`} aria-label="Edit">
+          {doc.status === "error" && (
+            <div className="m-3 space-y-2 rounded-xl bg-red-50 p-4 text-red-800">
+              <p className="font-medium">{doc.error || "The CMS could not load."}</p>
+              <button type="button" onClick={() => void doc.load()} className="min-h-11 rounded-full bg-red-700 px-5 text-sm font-semibold text-white">Try again</button>
+            </div>
+          )}
+          {setup && <SetupCard sql={doc.setupSql} onCheck={recheck} checking={checking} />}
+          {doc.status === "loading" ? (
+            <ul className="space-y-px p-3">{Array.from({ length: 6 }).map((_, i) => <li key={i} className="kg-cms-shimmer h-16 rounded-xl" />)}</ul>
+          ) : (
+            <ul className="divide-y divide-warm-gray">
+              {SECTIONS.map((s, i) => {
+                const isOpen = open === s.id;
+                const dirty = changed.some((c) => c.id === s.id);
+                const locked = setup && !!s.part;
+                return (
+                  <li key={s.id} className="kg-cms-pop" style={{ ["--d" as string]: `${i * 25}ms` }}>
+                    <button type="button" aria-expanded={isOpen} onClick={() => choose(s)} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-cream/60">
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 text-base font-semibold">
+                          {s.label}
+                          {dirty && <span title="Changed, not published" className="kg-cms-pop h-2.5 w-2.5 rounded-full bg-amber-500" />}
+                        </span>
+                        <span className="block text-sm text-secondary-text">{s.hint}</span>
+                      </span>
+                      {s.live && <span className="hidden flex-shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success sm:block">Live preview</span>}
+                      {locked ? <Lock size={16} className="text-secondary-text" /> : <ChevronDown size={18} className={`flex-shrink-0 text-secondary-text transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`} />}
+                    </button>
+                    <div className="kg-cms-collapse" data-open={isOpen && !locked}>
+                      <div inert={!isOpen || locked}>
+                        {visited.has(s.id) && !locked && (
+                          <div className="border-t border-warm-gray bg-background/60 p-4">
+                            {s.Editor && draft ? (
+                              <s.Editor doc={doc} draft={draft} openPicker={openPicker} focus={focus} />
+                            ) : (
+                              <div className="space-y-3">
+                                <p className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900">This part has its own Save button and goes live straight away. The page on the right then refreshes.</p>
+                                {s.id === "faq" && <FaqEditor />}
+                                {s.id === "reviews" && <TestimonialsEditor />}
+                                {s.id === "policies" && <PoliciesEditor />}
+                                {s.id === "business" && <BusinessEditor hideNotice />}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
-                </li>
-              );
-            })}
-            <li>
-              <a href="/admin/products" className="flex min-h-16 items-center gap-3 px-4 py-3">
-                <span className="flex-1">
-                  <span className="block text-base font-semibold">Products, prices &amp; photos</span>
-                  <span className="block text-sm text-secondary-text">Open the product list to change prices, stock, offers and pictures</span>
-                </span>
-                <ExternalLink size={16} className="text-secondary-text" />
-              </a>
-            </li>
-          </ul>
+                  </li>
+                );
+              })}
+              <li>
+                <a href="/admin/products" className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-cream/60">
+                  <span className="flex-1">
+                    <span className="block text-base font-semibold">Products, prices &amp; photos</span>
+                    <span className="block text-sm text-secondary-text">Prices, stock, offers and product pictures</span>
+                  </span>
+                  <ExternalLink size={16} className="text-secondary-text" />
+                </a>
+              </li>
+            </ul>
+          )}
         </section>
 
         {/* ------------------------------------------------ preview */}
-        <section className={`${mobileTab === "preview" ? "flex" : "hidden"} min-h-[70vh] min-w-0 flex-col overflow-hidden rounded-2xl border border-warm-gray bg-cream lg:flex`} aria-label="Website preview">
-          <div className="flex flex-wrap items-center gap-2 border-b border-warm-gray bg-white px-3 py-2">
-            <select value={PAGES.some((p) => p.path === path) ? path : ""} onChange={(e) => { setReady(false); setPath(e.target.value); setFrameKey((k) => k + 1); }} className="min-h-10 rounded-lg border border-warm-gray bg-white px-2 text-sm" aria-label="Page to preview">
-              {!PAGES.some((p) => p.path === path) && <option value="">{path}</option>}
-              {PAGES.map((p) => <option key={p.path} value={p.path}>{p.label}</option>)}
-            </select>
-            <div className="flex overflow-hidden rounded-lg border border-warm-gray" role="group" aria-label="Screen size">
-              {([["desktop", Monitor, "Computer"], ["phone", Smartphone, "Phone width"]] as const).map(([d, Icon, label]) => (
-                <button key={d} type="button" aria-pressed={device === d} onClick={() => setDevice(d)} className={`flex min-h-10 items-center gap-1.5 px-3 text-sm ${device === d ? "bg-accent text-white" : "bg-white text-secondary-text"}`}>
-                  <Icon size={15} /> {label}
-                </button>
-              ))}
-            </div>
-            <button type="button" onClick={reload} className="flex min-h-10 items-center gap-1.5 rounded-lg border border-warm-gray bg-white px-3 text-sm text-secondary-text">
-              <RefreshCw size={14} /> Refresh
-            </button>
-            <a href={path} target="_blank" rel="noopener noreferrer" className="flex min-h-10 items-center gap-1.5 rounded-lg border border-warm-gray bg-white px-3 text-sm text-secondary-text">
-              <ExternalLink size={14} /> Open site
-            </a>
-            <div className="ml-auto flex items-center gap-2">
-              {dirty && <span className="text-sm font-medium text-amber-700">Not published yet</span>}
-              {dirty && (
-                <button type="button" onClick={() => saved && setDraft(saved)} disabled={saving} className="min-h-10 rounded-lg border border-warm-gray bg-white px-3 text-sm font-medium">
-                  Undo changes
-                </button>
-              )}
-              <button type="button" onClick={save} disabled={!dirty || saving} className="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-white disabled:opacity-40">
-                {saving ? "Publishing…" : "Publish"}
-              </button>
-            </div>
-          </div>
-          <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden p-1">
-            <div
-              style={{
-                width: frameW,
-                height: frameH,
-                transform: `scale(${scale})`,
-                transformOrigin: device === "desktop" ? "top left" : "top center",
-                marginLeft: device === "desktop" ? 0 : Math.max(0, (box.w - frameW * scale) / 2),
-              }}
-              className={device === "phone" ? "overflow-hidden rounded-[2rem] border-8 border-primary-text bg-white shadow-card" : "bg-white"}
-            >
-              <iframe
-                key={frameKey}
-                ref={frame}
-                name="kg-cms-preview"
-                src={src}
-                title="Website preview"
-                className="h-full w-full border-0"
-              />
-            </div>
-          </div>
-        </section>
+        <div className={`${mobileTab === "preview" ? "block" : "hidden"} min-h-0 min-w-0 lg:block`}>
+          <Preview ref={preview} draft={draft} published={published} toolbarRight={toolbarRight} />
+        </div>
       </div>
+
+      <HistoryDrawer open={historyOpen} onClose={() => setHistoryOpen(false)} doc={doc} />
+      {libraryOpen && <MediaLibrary onClose={() => setLibraryOpen(false)} />}
+      {picker && (
+        <MediaLibrary
+          current={picker.current}
+          onClose={() => setPicker(null)}
+          onPick={(url) => {
+            picker.done(url);
+            setPicker(null);
+          }}
+        />
+      )}
+      {publishOpen && (
+        <PublishDialog
+          sections={changed.map((c) => c.label)}
+          busy={doc.publishing}
+          onClose={() => setPublishOpen(false)}
+          onPublish={async (note) => {
+            try {
+              await doc.publish(note);
+              setPublishOpen(false);
+              toast({ text: "Published. The shop now shows your changes.", undo: undefined });
+              preview.current?.reload();
+            } catch (e) {
+              toast({ text: (e as Error).message, tone: "error" });
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function Pill({ tone, children }: { tone: "ok" | "warn" | "muted"; children: React.ReactNode }) {
+  const cls = { ok: "bg-success/10 text-success", warn: "bg-amber-100 text-amber-900", muted: "bg-cream text-secondary-text" }[tone];
+  return <span className={`flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors ${cls}`} aria-live="polite">{children}</span>;
+}
+
+function PublishDialog({ sections, busy, onClose, onPublish }: { sections: string[]; busy: boolean; onClose: () => void; onPublish: (note: string) => void }) {
+  const [note, setNote] = useState("");
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
   return (
-    <fieldset className="space-y-3 rounded-xl border border-warm-gray bg-white p-3">
-      <legend className="px-1 text-sm font-semibold text-secondary-text">{title}</legend>
-      {children}
-    </fieldset>
+    <div className="kg-cms-fade fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-label="Publish changes"
+        onSubmit={(e) => { e.preventDefault(); onPublish(note); }}
+        className="kg-cms-pop w-full max-w-md space-y-4 rounded-t-3xl bg-white p-6 shadow-hover sm:rounded-3xl"
+      >
+        <div>
+          <h2 className="font-display text-2xl">Publish to the website?</h2>
+          <p className="mt-1 text-base text-secondary-text">Customers will see these changes straight away.</p>
+        </div>
+        <ul className="space-y-1.5 rounded-2xl bg-cream/70 p-3">
+          {sections.map((s) => (
+            <li key={s} className="flex items-center gap-2 text-base"><Check size={16} className="text-success" /> {s}</li>
+          ))}
+        </ul>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium">What did you change? <span className="font-normal text-secondary-text">(optional, shown in History)</span></span>
+          <input ref={ref} value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="e.g. New Diwali banner" className="min-h-12 w-full rounded-xl border border-warm-gray px-3.5 text-base outline-none focus:border-accent" />
+        </label>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onClose} disabled={busy} className="min-h-12 rounded-full border border-warm-gray px-6 text-base font-medium">Not yet</button>
+          <button type="submit" disabled={busy} className="min-h-12 rounded-full bg-accent px-7 text-base font-semibold text-white transition-transform active:scale-95 disabled:opacity-60">{busy ? "Publishing…" : "Publish now"}</button>
+        </div>
+      </form>
+    </div>
   );
 }
 
-function Line({ label, value, onChange, max, hint, optional }: { label: string; value: string; onChange: (v: string) => void; max: number; hint?: string; optional?: boolean }) {
-  return (
-    <Field label={label} hint={hint} optional={optional}>
-      <input className={fieldCls} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
-    </Field>
-  );
-}
-
-function Area({ label, value, onChange, max, rows, hint }: { label: string; value: string; onChange: (v: string) => void; max: number; rows: number; hint?: string }) {
-  return (
-    <Field label={label} hint={hint}>
-      <textarea className={fieldCls} rows={rows} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
-    </Field>
-  );
-}

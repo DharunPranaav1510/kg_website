@@ -119,7 +119,8 @@ export default function Hero({ texts }: { texts?: SiteText["hero"] }) {
             >
               <Image
                 key={active ? `${s.id}-live` : s.id}
-                src={s.image}
+                src={texts?.[index]?.image || s.image}
+                data-cms-img={`hero.${index}.image`}
                 alt=""
                 fill
                 priority={index === 0}

@@ -16,7 +16,8 @@ export default async function WhyKGFoods() {
 					<div className="relative order-2 lg:order-1">
 						<div className="relative rounded-2xl overflow-hidden aspect-[4/5] shadow-card">
 							<Image
-								src="/images/about/about-company.jpg"
+								src={why.image || "/images/about/about-company.jpg"}
+								data-cms-img="why.image"
 								alt="KG Foods processing facility and team"
 								fill
 								className="object-cover"

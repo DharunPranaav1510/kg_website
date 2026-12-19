@@ -328,7 +328,13 @@ For anything else, ask the owner or the person who set up the website.
 
 Open **CMS** in the menu. The left side lists the parts of the website you can change; the right side shows the real website.
 
-- **Home page banner, Why choose us, Our process, Closing call to action:** type in the boxes and the page on the right changes as you type. Nothing is public until you press **Publish**. **Undo changes** drops what you typed.
-- **Reviews, FAQ, Contact/delivery/notice bar, Policies:** these save with their own Save button and go live straight away; the page on the right then refreshes by itself.
-- The switch at the top of the preview shows the page at computer or phone width. While the shop is closed the home banner shows the closed view, so open the shop to see banner changes.
+**First time only:** if you see a yellow "One-time setup" card, press **Copy SQL**, open Supabase, go to SQL Editor, paste and Run, then press **I have run it**. (The same script is in `supabase/cms.sql`.)
+
+- **Home page banner, Top notice bar, Why choose us, Our process, Closing call to action:** type in the boxes and the page on the right changes as you type. Pictures are chosen from the **Pictures** library (upload once, reuse anywhere).
+- **Draft and Publish:** your work saves itself as a draft (you will see "Draft saved"). Nothing is public until you press **Publish**. **Throw away changes** goes back to what is live.
+- **History:** every Publish is kept. Open **History** and press **Use this** on any older version to load it into your draft, then Publish it.
+- **Undo / Redo:** the arrows above the preview, or Ctrl+Z and Ctrl+Y. Ctrl+S saves the draft.
+- **Google title & description:** what search results show for the home page.
+- **Reviews, Questions & answers, Contact & delivery details, Policies:** these keep their own Save button and go live straight away; the preview then refreshes.
+- The preview can be switched to phone width. While the shop is closed the home banner shows the closed view, so open the shop to see banner changes.
 - **Products, prices & photos** link to the product screens.

@@ -1,23 +1,36 @@
-// Editable wording for the home page sections (set from Admin -> CMS).
-// Pure helpers only (no database): the saved copy lives in settings.key = "site_text".
+// Editable wording and pictures for the home page (set from Admin -> CMS).
+// Pure helpers only (no database): the saved copy lives in cms_documents, key CMS_KEY.
+import { isAllowedImageUrl } from "@/lib/image-url";
+import { isSafeLink } from "@/lib/content-schema";
+
+export const CMS_KEY = "site_content";
+
+/** Pictures the site ships with. An empty picture in the CMS means "use this one". */
+export const DEFAULT_IMAGES = {
+  hero: ["/images/hero/hero-chicken.jpg", "/images/hero/hero-mutton.jpg", "/images/hero/hero-eggs.jpg", "/images/hero/hero-ready-to-cook.jpg"],
+  why: "/images/about/about-company.jpg",
+};
 
 export interface SiteText {
-  hero: { headline: string; subtext: string }[];
-  why: { label: string; title: string; subtitle: string; pillars: { title: string; description: string }[] };
+  hero: { headline: string; subtext: string; image: string }[];
+  why: { label: string; title: string; subtitle: string; image: string; pillars: { title: string; description: string }[] };
   process: { label: string; title: string; subtitle: string; steps: { title: string; description: string }[]; footer: string };
   cta: { eyebrow: string; headline: string; highlight: string; subtext: string };
+  announcement: { enabled: boolean; text: string; link: string } | null;
+  seo: { title: string; description: string };
 }
 
 /** The wording the site shipped with. Anything not edited in the CMS falls back to this. */
 export const DEFAULT_SITE_TEXT: SiteText = {
   hero: [
-    { headline: "Farm-Fresh\nChicken", subtext: "Antibiotic-free, farm-raised chicken — cleaned, cut, and delivered to your door within 24 hours." },
-    { headline: "Premium\nMutton Cuts", subtext: "Tender, grain-fed mutton — hand-selected by our butchers for flavour, texture, and freshness." },
-    { headline: "Free-Range\nFarm Eggs", subtext: "Rich, golden-yolk eggs from free-range hens — naturally raised and delivered fresh every morning." },
-    { headline: "Ready-to-Cook\nMeals", subtext: "Marinated, seasoned, and oven-ready — restaurant-quality meals on your table in under 30 minutes." },
+    { headline: "Farm-Fresh\nChicken", subtext: "Antibiotic-free, farm-raised chicken — cleaned, cut, and delivered to your door within 24 hours.", image: "" },
+    { headline: "Premium\nMutton Cuts", subtext: "Tender, grain-fed mutton — hand-selected by our butchers for flavour, texture, and freshness.", image: "" },
+    { headline: "Free-Range\nFarm Eggs", subtext: "Rich, golden-yolk eggs from free-range hens — naturally raised and delivered fresh every morning.", image: "" },
+    { headline: "Ready-to-Cook\nMeals", subtext: "Marinated, seasoned, and oven-ready — restaurant-quality meals on your table in under 30 minutes.", image: "" },
   ],
   why: {
     label: "Why Choose Us",
+    image: "",
     title: "The KG Foods\nDifference",
     subtitle:
       "We started KG Foods because we believed every family deserved access to clean, fresh, honestly-processed meat — not the mystery packages from the cold shelf.",
@@ -47,6 +60,8 @@ export const DEFAULT_SITE_TEXT: SiteText = {
     highlight: "Freshness?",
     subtext: "Order before noon for same-day delivery in Hosur. Our team calls you to confirm every order, and you pay on delivery.",
   },
+  announcement: null,
+  seo: { title: "KG Foods — Fresh. Hygienic. Trusted.", description: "" },
 };
 
 const s = (v: unknown, fallback: string, max: number) => (typeof v === "string" ? v.slice(0, max) : fallback);
@@ -63,12 +78,22 @@ export function mergeSiteText(saved: unknown): SiteText {
   const why = (o.why && typeof o.why === "object" ? o.why : {}) as Record<string, unknown>;
   const process = (o.process && typeof o.process === "object" ? o.process : {}) as Record<string, unknown>;
   const cta = (o.cta && typeof o.cta === "object" ? o.cta : {}) as Record<string, unknown>;
+  const seo = (o.seo && typeof o.seo === "object" ? o.seo : {}) as Record<string, unknown>;
+  /** Only pictures from this site or our own storage are allowed; anything else means "use the built-in picture". */
+  const img = (v: unknown) => (typeof v === "string" && v && isAllowedImageUrl(v) ? v : "");
+  const ann = (v: unknown): SiteText["announcement"] => {
+    if (!v || typeof v !== "object") return null;
+    const a = v as Record<string, unknown>;
+    const link = s(a.link, "", 300).trim();
+    return { enabled: a.enabled === true, text: s(a.text, "", 160), link: link && isSafeLink(link) ? link : "" };
+  };
   return {
-    hero: arr(hero, d.hero, (x, def) => ({ headline: s(x.headline, def.headline, 80), subtext: s(x.subtext, def.subtext, 240) })),
+    hero: arr(hero, d.hero, (x, def) => ({ headline: s(x.headline, def.headline, 80), subtext: s(x.subtext, def.subtext, 240), image: img(x.image) })),
     why: {
       label: s(why.label, d.why.label, 60),
       title: s(why.title, d.why.title, 80),
       subtitle: s(why.subtitle, d.why.subtitle, 400),
+      image: img(why.image),
       pillars: arr(why.pillars, d.why.pillars, (x, def) => ({ title: s(x.title, def.title, 60), description: s(x.description, def.description, 300) })),
     },
     process: {
@@ -84,12 +109,19 @@ export function mergeSiteText(saved: unknown): SiteText {
       highlight: s(cta.highlight, d.cta.highlight, 40),
       subtext: s(cta.subtext, d.cta.subtext, 300),
     },
+    announcement: ann(o.announcement),
+    seo: { title: s(seo.title, d.seo.title, 70), description: s(seo.description, d.seo.description, 200) },
   };
 }
 
 /** Clean what an admin typed. Empty boxes are refused (they would show a blank on the shop). */
 export function validateSiteText(input: unknown): { ok: true; value: SiteText } | { ok: false; error: string } {
   if (!input || typeof input !== "object") return { ok: false, error: "Nothing to save." };
+  const raw = input as { announcement?: { link?: unknown } | null; hero?: { image?: unknown }[]; why?: { image?: unknown } };
+  const link = typeof raw.announcement?.link === "string" ? raw.announcement.link.trim() : "";
+  if (link && !isSafeLink(link)) return { ok: false, error: "The notice bar link must start with / or https://" };
+  const pics = [...(Array.isArray(raw.hero) ? raw.hero.map((h) => h?.image) : []), raw.why?.image];
+  if (pics.some((p) => typeof p === "string" && p && !isAllowedImageUrl(p))) return { ok: false, error: "That picture is not allowed. Upload it in the media library." };
   const merged = mergeSiteText(input);
   const blank = (label: string, v: string) => (v.trim() === "" ? label : null);
   const checks: (string | null)[] = [
@@ -101,6 +133,7 @@ export function validateSiteText(input: unknown): { ok: true; value: SiteText } 
     blank("Call-to-action heading", merged.cta.headline),
     blank("Call-to-action text", merged.cta.subtext),
   ];
+  if (merged.announcement?.enabled && !merged.announcement.text.trim()) checks.push("Notice bar text");
   const first = checks.find(Boolean);
   if (first) return { ok: false, error: `${first} cannot be empty.` };
   const trim = JSON.parse(JSON.stringify(merged), (_k, v) => (typeof v === "string" ? v.trim() : v));
