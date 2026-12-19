@@ -9,19 +9,19 @@ import ProcessSection from "@/components/ProcessSection";
 import Testimonials from "@/components/Testimonials";
 import FAQ from "@/components/FAQ";
 import CTA from "@/components/CTA";
-import { getFaqs } from "@/lib/content";
+import { getFaqs, getSiteText } from "@/lib/content";
 import HighlightsStrip from "@/components/HighlightsStrip";
 import Footer from "@/components/Footer";
 
 export default async function HomePage() {
-  const faqs = await getFaqs();
+  const [faqs, siteText] = await Promise.all([getFaqs(), getSiteText()]);
   return (
     <>
       <Navbar />
       <DeliveryStrip />
       <main>
         <ShopHero>
-          <Hero />
+          <Hero texts={siteText.hero} />
         </ShopHero>
         <HighlightsStrip />
         <TrustBar />

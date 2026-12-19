@@ -58,7 +58,7 @@ export default function FAQ({ items }: { items: { question: string; answer: stri
 	const [openIndex, setOpenIndex] = useState<number | null>(0);
 
 	return (
-		<section className="py-24 bg-cream">
+		<section data-cms-section="faq" className="py-24 bg-cream">
 			<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 				<div className="grid lg:grid-cols-5 gap-16">
 					{/* Left — Sticky header */}

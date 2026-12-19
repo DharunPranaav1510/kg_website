@@ -22,18 +22,19 @@ const csp = [
   // va.vercel-scripts.com: Vercel Web Analytics (debug script in local/dev)
   `connect-src 'self' https://nominatim.openstreetmap.org https://va.vercel-scripts.com${turnstile ? " https://challenges.cloudflare.com" : ""}${isDev ? " ws: wss:" : ""}`,
   // Google Maps embed on the contact page
-  `frame-src https://www.google.com${turnstile ? " https://challenges.cloudflare.com" : ""}`,
+  `frame-src 'self' https://www.google.com${turnstile ? " https://challenges.cloudflare.com" : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'none'",
+  // The admin CMS shows the site in a frame of its own: this same site only, never other sites.
+  "frame-ancestors 'self'",
   ...(isDev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
   { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // Location is only requested by our own checkout; no camera, mic or payments.
   { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=(), payment=(), usb=()" },

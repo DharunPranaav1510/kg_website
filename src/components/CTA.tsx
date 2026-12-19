@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { ArrowRight, Phone } from "lucide-react";
-import { getBusiness } from "@/lib/content";
+import { getBusiness, getSiteText } from "@/lib/content";
 
 export default async function CTA() {
-  const business = await getBusiness();
+  const [business, siteText] = await Promise.all([getBusiness(), getSiteText()]);
+  const cta = siteText.cta;
   return (
-    <section className="py-24 bg-background">
+    <section data-cms-section="cta" className="py-24 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="relative bg-[#111111] rounded-3xl overflow-hidden px-8 py-16 md:px-16 md:py-20 text-center">
           {/* Background pattern */}
@@ -29,25 +30,28 @@ export default async function CTA() {
             {/* Eyebrow */}
             <div className="flex items-center justify-center gap-3 mb-6">
               <div className="w-6 h-px bg-accent" />
-              <span className="text-[11px] font-semibold tracking-[0.2em] uppercase text-white/50">
-                Join 5,000+ happy customers
+              <span data-cms="cta.eyebrow" className="text-[11px] font-semibold tracking-[0.2em] uppercase text-white/50">
+                {cta.eyebrow}
               </span>
               <div className="w-6 h-px bg-accent" />
             </div>
 
             {/* Headline */}
             <h2 className="font-display text-4xl md:text-5xl lg:text-6xl text-white mb-5 leading-tight">
-              Ready To Experience
-              <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-300 to-red-100">
-                Freshness?
-              </span>
+              <span data-cms="cta.headline">{cta.headline}</span>
+              {cta.highlight && (
+                <>
+                  <br />
+                  <span data-cms="cta.highlight" className="text-transparent bg-clip-text bg-gradient-to-r from-red-300 to-red-100">
+                    {cta.highlight}
+                  </span>
+                </>
+              )}
             </h2>
 
             {/* Sub */}
-            <p className="text-white/60 text-lg max-w-xl mx-auto mb-10 leading-relaxed">
-              Order before noon for same-day delivery in Hosur. Our team calls you
-              to confirm every order, and you pay on delivery.
+            <p data-cms="cta.subtext" className="text-white/60 text-lg max-w-xl mx-auto mb-10 leading-relaxed">
+              {cta.subtext}
             </p>
 
             {/* Buttons */}

@@ -93,7 +93,7 @@ function ChipList({ value, onChange, placeholder, label }: { value: string; onCh
   );
 }
 
-export default function BusinessEditor() {
+export default function BusinessEditor({ hideNotice = false }: { hideNotice?: boolean } = {}) {
   const { toast } = useUi();
   const [form, setForm] = useState<Form | null>(null);
   const [initial, setInitial] = useState<Form | null>(null);
@@ -307,7 +307,7 @@ export default function BusinessEditor() {
           <ChipList value={form.highlights} onChange={(v) => set("highlights", v)} placeholder="e.g. 100% Halal" label="Add a highlight" />
         </Card>
 
-        <Card id="notice" title="Notice bar" changed={isChanged("notice")} hint="A one-line message above the pages, for festival timings or a special offer. Customers can close it.">
+        {!hideNotice && <Card id="notice" title="Notice bar" changed={isChanged("notice")} hint="A one-line message above the pages, for festival timings or a special offer. Customers can close it.">
           <Switch checked={form.annOn} onChange={(v) => set("annOn", v)} title="Show the notice bar" />
           {form.annOn && (
             <>
@@ -321,7 +321,7 @@ export default function BusinessEditor() {
               </div>
             </>
           )}
-        </Card>
+        </Card>}
 
         <div className="sticky bottom-[4.75rem] z-30 flex flex-wrap items-center gap-3 rounded-2xl border border-warm-gray bg-white/95 p-3 shadow-hover backdrop-blur lg:bottom-4">
           <p className="min-w-[10rem] flex-1 text-base">

@@ -20,7 +20,7 @@ export default async function Testimonials() {
   if (!testimonials.length) return null;
   const average = testimonials.reduce((n, t) => n + t.rating, 0) / testimonials.length;
   return (
-    <section className="py-16 sm:py-24 bg-cream">
+    <section data-cms-section="reviews" className="py-16 sm:py-24 bg-cream">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="text-center max-w-xl mx-auto mb-8 sm:mb-16">

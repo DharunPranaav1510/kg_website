@@ -9,7 +9,15 @@ const KEY = "kg-announcement-dismissed";
 
 /** A one-line notice set from the admin panel (festival timings, offers ...). Can be closed for the visit. */
 export default function AnnouncementBar({ className = "" }: { className?: string }) {
-  const { text, link, enabled } = useBusiness().announcement;
+  const live = useBusiness().announcement;
+  // Admin -> CMS preview: show the notice that is being typed, before it is published.
+  const [preview, setPreview] = useState<typeof live | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setPreview((e as CustomEvent).detail ?? null);
+    window.addEventListener("kg-cms-notice", on);
+    return () => window.removeEventListener("kg-cms-notice", on);
+  }, []);
+  const { text, link, enabled } = preview ?? live;
   const [hidden, setHidden] = useState(true);
 
   useEffect(() => {
@@ -24,7 +32,7 @@ export default function AnnouncementBar({ className = "" }: { className?: string
   const body = (
     <span className="flex min-w-0 items-center gap-2">
       <Megaphone size={14} className="flex-shrink-0 text-amber-300" />
-      <span className="min-w-0 truncate sm:whitespace-normal">{text}</span>
+      <span data-cms="announcement.text" className="min-w-0 truncate sm:whitespace-normal">{text}</span>
     </span>
   );
   return (
